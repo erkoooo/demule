@@ -814,12 +814,12 @@ async function tagSearch(info,wide){
  const best=()=>list.sort((a,b)=>b.s-a.s)[0]
  for(const q of [...new Set(asks)]){
   const d=await fetchJson('https://api.deezer.com/search?limit=15&q='+encodeURIComponent(q))
-  for(const t of d?.data||[])add({from:'Deezer',id:t.id,title:t.title,artist:t.artist?.name||'',album:t.album?.title||'',albumId:t.album?.id,duration:t.duration,cover:t.album?.cover_xl||''})
+  for(const t of d?.data||[])add({from:'Deezer',id:t.id,title:t.title,artist:t.artist?.name||'',album:t.album?.title||'',albumId:t.album?.id,duration:t.duration,cover:(t.album?.cover_xl||'').replace('1000x1000','1400x1400')})
   if(!wide&&best()?.sure)break
  }
  for(const c of stores)for(const q of wide?[...new Set(asks)].slice(0,2):asks.slice(0,1)){
   const d=await fetchJson('https://itunes.apple.com/search?media=music&entity=song&limit=15&country='+c+'&term='+encodeURIComponent(q))
-  for(const t of d?.results||[])add({from:'Apple Music',title:t.trackName,artist:t.artistName||'',album:(t.collectionName||'').replace(/ - (Single|EP)$/,''),albumArtist:t.collectionArtistName||'',year:(t.releaseDate||'').slice(0,4),genre:t.primaryGenreName||'',track:t.trackNumber,tracks:t.trackCount,duration:Math.round((t.trackTimeMillis||0)/1000),cover:(t.artworkUrl100||'').replace('100x100bb','1000x1000bb')})
+  for(const t of d?.results||[])add({from:'Apple Music',title:t.trackName,artist:t.artistName||'',album:(t.collectionName||'').replace(/ - (Single|EP)$/,''),albumArtist:t.collectionArtistName||'',year:(t.releaseDate||'').slice(0,4),genre:t.primaryGenreName||'',track:t.trackNumber,tracks:t.trackCount,duration:Math.round((t.trackTimeMillis||0)/1000),cover:(t.artworkUrl100||'').replace('100x100bb','1500x1500bb')})
  }
  return list.sort((a,b)=>b.s-a.s)
 }
@@ -832,9 +832,10 @@ async function tagFinish(c,list,wanted){
   t.year=(k?.release_date||a?.release_date||'').slice(0,4);t.genre=a?.genres?.data?.[0]?.name||'';t.track=k?.track_position;t.tracks=a?.nb_tracks;t.albumArtist=a?.artist?.name||'';if(k?.contributors?.length>1)t.artist=k.contributors.map(x=>x.name).join(', ')
  }
  const twin=same.find(o=>o.genre&&album(o)===album(t))||same.find(o=>o.genre);if(!t.genre||t.genre==='Musik')t.genre=twin?.genre||t.genre
- if(!t.cover)t.cover=same.find(o=>o.cover)?.cover||''
+ // Bestes Cover: Apple Music in 1500 Pixel, wenn es dasselbe Album ist, sonst Deezer
+ const art=same.find(o=>o.from==='Apple Music'&&o.cover&&album(o)===album(t));t.cover=art?.cover||t.cover||same.find(o=>o.cover)?.cover||''
  const q=w=>w.replace(/["\\]/g,' '),m=await fetchJson('https://musicbrainz.org/ws/2/recording?fmt=json&limit=10&query='+encodeURIComponent('recording:"'+q(t.title)+'" AND artist:"'+q(t.artist.split(',')[0])+'"'))
- const years=(m?.recordings||[]).filter(o=>o.score>=90&&plainWords(o.title).join()===plainWords(t.title).join()).map(o=>(o['first-release-date']||'').slice(0,4)).filter(y=>/^(19|20)\d\d$/.test(y)).sort()
+ const years=[...same.map(o=>o.year||''),...(m?.recordings||[]).filter(o=>o.score>=90&&plainWords(o.title).join()===plainWords(t.title).join()).map(o=>(o['first-release-date']||'').slice(0,4))].filter(y=>/^(19|20)\d\d$/.test(y)).sort()
  if(years[0]&&(!t.year||years[0]<t.year))t.year=years[0]
  return t
 }

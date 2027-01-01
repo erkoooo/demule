@@ -6,8 +6,13 @@ mkdir -p out; rm -rf selftest.app; cp -R demule.app selftest.app
 swiftc -D SELFTEST -target arm64-apple-macosx13.0 main.swift Browser.swift YouTube.swift -o selftest.app/Contents/MacOS/demule || exit 1
 codesign -f -s - selftest.app
 python3 test/server.py > out/server.log 2>&1 & SRV=$!
+mkdir -p "$HOME/Downloads/demule"; demule.app/Contents/Resources/tools/ffmpeg -v error -y -f lavfi -i sine=440:d=3 "$HOME/Downloads/demule/probe.mp3"
+PROBE=$(curl -s "https://www.youtube.com/oembed?format=json&url=https://www.youtube.com/watch?v=dHbqvXZoWeM" | python3 -c 'import json,sys
+try: print(json.dumps({k:v for k,v in json.load(sys.stdin).items() if k!="html"}))
+except Exception: print("null")'); echo "oembed $PROBE"
+echo "Regel: $(grep -c "^##\.adsbygoogle" listen/easylist.txt) $(grep "adsbygoogle" listen/easylist.txt | head -5 | cut -c1-200)"
 for P in 1 2; do
-  DEMULE_TEST="const PHASE=$P,DLC='$(base64 < test/test.dlc | tr -d '\n')';$(cat test/selftest.js)" selftest.app/Contents/MacOS/demule > out/app$P.log 2>&1 & A=$!
+  DEMULE_TEST="const PROBE=$PROBE,PHASE=$P,DLC='$(base64 < test/test.dlc | tr -d '\n')';$(cat test/selftest.js)" selftest.app/Contents/MacOS/demule > out/app$P.log 2>&1 & A=$!
   T=$(date +%s); sleep 1.6; screencapture -x out/start$P.png
   while kill -0 $A 2>/dev/null; do
     B=$(grep -a '^BILD' out/app$P.log | tail -1 | cut -d' ' -f2); [ -n "$B" ] && [ ! -f out/$B.png ] && screencapture -x out/$B.png
