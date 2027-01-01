@@ -6,7 +6,7 @@ mkdir -p out; rm -rf selftest.app; cp -R deMule.app selftest.app
 swiftc -D SELFTEST -target $(uname -m)-apple-macosx12.0 main.swift Browser.swift YouTube.swift -o selftest.app/Contents/MacOS/demule || exit 1
 codesign -f -s - selftest.app
 python3 test/server.py > out/server.log 2>&1 & SRV=$!
-mkdir -p "$HOME/Downloads/demule"; deMule.app/Contents/Resources/tools-$(uname -m)/ffmpeg -v error -y -f lavfi -i sine=440:d=3 "$HOME/Downloads/demule/probe.mp3"
+mkdir -p "$HOME/Downloads/demule"; cp test/test.dlc "$HOME/Downloads/demule/blick.dlc"; deMule.app/Contents/Resources/tools-$(uname -m)/ffmpeg -v error -y -f lavfi -i sine=440:d=3 "$HOME/Downloads/demule/probe.mp3"
 cp "$HOME/Downloads/demule/probe.mp3" "$HOME/Downloads/demule/eins.mp3"; cp "$HOME/Downloads/demule/probe.mp3" "$HOME/Downloads/demule/zwei.mp3"
 PROBE=$(curl -s "https://www.youtube.com/oembed?format=json&url=https://www.youtube.com/watch?v=dHbqvXZoWeM" | python3 -c 'import json,sys
 try: print(json.dumps({k:v for k,v in json.load(sys.stdin).items() if k!="html"}))

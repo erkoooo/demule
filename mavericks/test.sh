@@ -6,7 +6,7 @@ codesign --force --deep -s - "$A/Contents/Resources/Chromium.app" 2>&1 | tail -2
 R="$A/Contents/Resources"; D="$HOME/Downloads/demule"; mkdir -p "$D"
 "$R/java/bin/java" -version 2>&1 | head -1; "$R/python/bin/python3.11" -I "$R/yt-dlp" --version; "$R/werkzeuge/qjs" -e 'console.log("QuickJS läuft",[1,2].at(-1))'
 "$R/python/bin/python3.11" -I "$R/yt-dlp" --js-runtimes "quickjs:$R/werkzeuge/qjs" -v --simulate https://www.youtube.com/watch?v=dHbqvXZoWeM 2>&1 | grep -E 'JS runtimes|exe versions|Optional|Python|ERROR|challenge' | cut -c1-300
-"$R/werkzeuge/ffmpeg" -v error -y -f s16le -ar 44100 -ac 1 -i <(head -c 264600 /dev/urandom) "$D/probe.mp3"; cp "$D/probe.mp3" "$D/eins.mp3"; cp "$D/probe.mp3" "$D/zwei.mp3"
+cp test/test.dlc "$D/blick.dlc"; "$R/werkzeuge/ffmpeg" -v error -y -f s16le -ar 44100 -ac 1 -i <(head -c 264600 /dev/urandom) "$D/probe.mp3"; cp "$D/probe.mp3" "$D/eins.mp3"; cp "$D/probe.mp3" "$D/zwei.mp3"
 python3 test/server.py > out/server.log 2>&1 & SRV=$!
 JS=$(NODE_PATH=alt/node_modules node -e 'process.stdout.write(require("esbuild").transformSync(require("fs").readFileSync("test/selftest.js","utf8"),{target:"chrome66",charset:"utf8"}).code)')
 # Das Fenster von Electron 3 stürzt auf macOS 15 immer ab, auch unverändert (geprüft 1.1.2027)

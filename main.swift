@@ -125,14 +125,6 @@ enum FrameStyle:String, CaseIterable {case xp, vista, platinum, aqua}
  }
 }
 
-struct UnsafeSendable:@unchecked Sendable{let wert:[Any];init(_ w:[Any]){wert=w}}
-// Verschiebt, ohne je etwas zu überschreiben; gibt den endgültigen Ort zurück
-func umziehen(_ a:String,_ b:String)->String?{
- let f=FileManager();guard a.hasPrefix("/"),b.hasPrefix("/"),f.fileExists(atPath:a) else{return nil}
- let z=URL(fileURLWithPath:b),e=z.pathExtension,s=z.deletingPathExtension().path;var ziel=b,n=2
- while f.fileExists(atPath:ziel){ziel=s+" (\(n))"+(e.isEmpty ? "":"."+e);n+=1}
- do{try f.createDirectory(at:z.deletingLastPathComponent(),withIntermediateDirectories:true);try f.moveItem(atPath:a,toPath:ziel);return ziel}catch{return nil}
-}
 final class Controller:NSObject,WKScriptMessageHandler,NSApplicationDelegate,WKNavigationDelegate,UNUserNotificationCenterDelegate {
  var win:NSWindow!,view:WKWebView!
  var busy=0,closing=false,activity:NSObjectProtocol?,clipboard:Timer?,clipCount=0
@@ -199,14 +191,6 @@ final class Controller:NSObject,WKScriptMessageHandler,NSApplicationDelegate,WKN
  else{view.evaluateJavaScript("rueckgaengig()")}
  }
  var gross:NSRect?
- func dateien(_ path:String)->[[Any]]{
- var l=[[Any]]();func geh(_ u:URL,_ r:String,_ t:Int){
- for x in (try? fm.contentsOfDirectory(at:u,includingPropertiesForKeys:[.isDirectoryKey,.isRegularFileKey,.fileSizeKey],options:.skipsHiddenFiles)) ?? [] where l.count<3000{
- let v=try? x.resourceValues(forKeys:[.isDirectoryKey,.isRegularFileKey,.fileSizeKey]),n=x.lastPathComponent.precomposedStringWithCanonicalMapping
- if v?.isDirectory==true{if t<4{geh(x,r+n+"/",t+1)}}else if v?.isRegularFile==true{l.append([r+n,v?.fileSize ?? 0])}
- }}
- if path.hasPrefix("/"){geh(URL(fileURLWithPath:path),"",0)};return l
- }
  // Freier Platz auf der Platte, auf der ein Ordner liegt (oder liegen wird)
  func platz(_ path:String)->Any{
  var u=URL(fileURLWithPath:path);while u.path != "/" && !fm.fileExists(atPath:u.path){u.deleteLastPathComponent()}
@@ -305,10 +289,6 @@ final class Controller:NSObject,WKScriptMessageHandler,NSApplicationDelegate,WKN
  case "melde":melde(d["title"] ?? "deMule",d["text"] ?? "")
  case "energie":energie(d["was"] ?? "")
  case "ton":if let n=d["name"],let t=NSSound(named:NSSound.Name(n)){t.volume=0.6;t.play()}
- case "dateien":js("dateienDa",dateien(d["path"] ?? ""))
- case "umziehen":
- let paare=(try? JSONSerialization.jsonObject(with:Data((d["paare"] ?? "[]").utf8))) as? [[String]] ?? []
- DispatchQueue.global().async{let l=paare.map{$0.count==2 ? umziehen($0[0],$0[1]) as Any? ?? NSNull():NSNull()};let t=UnsafeSendable(l);DispatchQueue.main.async{self.js("umgezogen",t.wert)}}
  case "schau":
  let seit=Date(timeIntervalSince1970:(Double(d["seit"] ?? "") ?? 0)/1000);var gefunden=[[Any]]()
  for o in Set([NSHomeDirectory()+"/Downloads",d["dir"] ?? ""]) where !o.isEmpty{

@@ -33,7 +33,7 @@
   const p=downloads.packages.find(p=>p.uuid===x.packageUUID);downloads.select([downloads.rows.get('p'+p.uuid)]);await jd('/downloadsV2/renamePackage',p.uuid,'Neu');merke('Umbenennen',()=>jd('/downloadsV2/renamePackage',p.uuid,p.name));await until(()=>downloads.packages.some(q=>q.name==='Neu'),8);await rueckgaengig();ok('Name zurück',await until(()=>downloads.packages.some(q=>q.uuid===p.uuid&&q.name===p.name),8))}
  // Bremse
  downloads.select([]);settings.bremsTempo=200;toggleRun();await until(()=>downloads.links.some(l=>l.running),20);await wait(1500);const schnell=speed;toggleRun()
- ok('Bremse an',await until(async()=>settings.bremse?.alt&&await jd('/config/get',GENERAL,null,'DownloadSpeedLimitEnabled')===true,8));await wait(6000);ok('gebremst',speed>0&&speed<200*1024*1.6,[rate(schnell),rate(speed),$('speed').textContent])
+ ok('Bremse an',await until(async()=>settings.bremse?.alt&&await jd('/config/get',GENERAL,null,'DownloadSpeedLimitEnabled')===true,8));await wait(14000);ok('gebremst',speed>0&&speed<200*1024*1.3,[rate(schnell),rate(speed),$('speed').textContent])
  toggleRun();ok('2. Klick hält an',await until(()=>!downloads.links.some(l=>l.running)&&!['RUNNING','PAUSE'].includes(dlState),20),dlState);await wait(1500)
  toggleRun();ok('3. Klick lädt normal',await until(()=>!settings.bremse&&downloads.links.some(l=>l.running)||downloads.links.every(l=>l.finished),20));ok('Limit wieder wie vorher',await until(async()=>await jd('/config/get',GENERAL,null,'DownloadSpeedLimitEnabled')===false,8))
  stop();await until(()=>!downloads.links.some(l=>l.running),15)
@@ -74,10 +74,7 @@
  await endgueltig();await collect(B+'Echtes.RAR.Probe.rar');ok('Schon geladen',await until(()=>/hattest du schon/.test($('esel')?.textContent||''),25),$('esel')?.textContent);await jd('/linkgrabberv2/clearList')
  danachSetzen('schlaf');danachScharf=true;ok('Nach dem letzten Download',await until(()=>$('ask').open&&$('asktitle').textContent==='Alles geladen',40),[dlState,downloads.links.map(l=>[l.name,kind(l)])]);if($('ask').open)[...$('ask').querySelectorAll('.right button')].pop().click();await wait(500);ok('Schlafen abgebrochen',danach==='')
  danach=''
- // Serien, DLC-Ordner, Mini-Esel
- {const q=folder+'/Echtes.RAR.Probe',neu=folder+'/Dark.S01E03.German.1080p-XYZ/tvs-dark.s01e03.mkv',film=past.find(e=>/Echtes/.test(e.name)&&e.to),l=await dateien(film.to);say('Dateien',l);const v=l.find(x=>/mkv$/.test(x[0]));const u=await umziehen([[film.to+'/'+v[0],neu]]);ok('umziehen',u[0]===neu,u)
-  const e={key:'serie',name:'Dark.S01E03.German.1080p-XYZ',files:['Dark.rar'],saveTo:folder,to:folder+'/Dark.S01E03.German.1080p-XYZ',inner:['tvs-dark.s01e03.mkv'],host:'x',at:Date.now()};settings.dirVideo='';await einsortieren(e);ok('Serie einsortiert',e.to===folder+'/Serien/Dark/Staffel 1'&&e.inner[0]==='Dark S01E03.mkv',[e.to,e.inner]);await rueckgaengig();ok('Serie zurück',(await dateien(folder+'/Dark.S01E03.German.1080p-XYZ')).length===1)}
- {await until(async()=>!await jd('/linkgrabberv2/isCollecting')&&grabber.links.length===0,20);send('schau',{dir:folder,seit:'1'});say('Ordner im Blick gefragt')}
+ {await until(async()=>!await jd('/linkgrabberv2/isCollecting')&&grabber.links.length===0,20);send('schau',{dir:folder,seit:'1'});ok('Ordner im Blick',await until(()=>grabber.links.length>=3,30),grabber.links.length);await jd('/linkgrabberv2/clearList')}
  tagesSatz();mini(true);await wait(1200);ok('Mini-Esel',innerWidth<400&&innerHeight<120,[innerWidth,innerHeight]);say('BILD mini');await wait(2500);mini(false);await wait(1200);ok('wieder groß',innerWidth>800,[innerWidth,innerHeight]);cat='Allgemein';show(9);await wait(500);say('BILD allgemein');await wait(2500);show(3)
  // Musik-Tags mit echten Liedern
  if(typeof PROBE==='object'&&PROBE?.title)say('DEIN LINK',PROBE.title,'/',PROBE.author_name);
