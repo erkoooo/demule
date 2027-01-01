@@ -316,7 +316,7 @@ function show(){
  win=new BrowserWindow({width:1024,height:738,minWidth:856,minHeight:440,frame:false,show:false,title:'deMule',backgroundColor:'#ece9d8',webPreferences:{nodeIntegration:false,contextIsolation:false,preload:path.join(__dirname,'preload.js'),backgroundThrottling:false}})
  win.on('close',e=>{if(!closing){e.preventDefault();quit()}})
  win.webContents.on('will-navigate',e=>e.preventDefault());win.webContents.on('new-window',e=>e.preventDefault())
- const h=path.join(__dirname,'pruefung.js');if(fs.existsSync(h))require(h)({win,app})
+ const probe=path.join(__dirname,'pruefung.js');if(fs.existsSync(probe))require(probe)({win,app})
  win.loadFile(path.join(__dirname,'index.html'),{query:{style:prefs.frame||'xp'}})
  const logo=path.join(RES,'logo.png');if(!fs.existsSync(logo)){win.show();return}
  const s=require('electron').nativeImage.createFromPath(logo).getSize(),h=Math.round(330*s.height/s.width)
