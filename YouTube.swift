@@ -88,6 +88,14 @@ import UniformTypeIdentifiers
  let key="ytdlpStand",parts=(UserDefaults.standard.string(forKey:key) ?? "").split(separator:"|").map(String.init)
  // Ist alles da, geht es sofort los. Aufgefrischt wird getrennt davon, nie vor einem Download
  if have{if parts.count != 2 || Date().timeIntervalSince1970-(Double(parts[1]) ?? 0)>86400{freshen(parts.first ?? "")};return true}
+ // Liegt fest in der App und wird nur einmal an seinen Platz kopiert, damit es sich auffrischen lässt
+ if let own=Bundle.main.resourceURL{
+ try? fm.createDirectory(at:tools,withIntermediateDirectories:true)
+ for (from,to) in [(own.appendingPathComponent("yt-dlp"),ytdlp.deletingLastPathComponent()),(own.appendingPathComponent("tools-"+chip+"/deno"),deno.deletingLastPathComponent())]{
+ if fm.fileExists(atPath:from.path),!fm.isExecutableFile(atPath:(to==ytdlp.deletingLastPathComponent() ? ytdlp:deno).path){try? fm.removeItem(at:to);_=await call("/usr/bin/ditto",[from.path,to.path])}
+ }
+ if fm.isExecutableFile(atPath:ytdlp.path) && fm.isExecutableFile(atPath:deno.path){return true}
+ }
  if !have{tell("youtubeNote","Der Esel holt einmalig das YouTube-Werkzeug …")}
  do{
  if !fm.isExecutableFile(atPath:deno.path){try await unzip("https://github.com/denoland/deno/releases/latest/download/deno-"+(chip=="arm64" ? "aarch64":"x86_64")+"-apple-darwin.zip",into:"deno")}

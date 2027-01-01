@@ -187,7 +187,7 @@ async function connected(){
 }
 function restore(d){
  const read=(t,f)=>{try{const v=JSON.parse(t);if(v)f(v)}catch{}}
- read(d.settings,v=>Object.assign(settings,v));read(d.protokoll,v=>{if(Array.isArray(v))book=[...v,...book]});read(d.verlauf,v=>{if(Array.isArray(v))past=v});read(d.statistik,v=>Object.assign(stats,v));read(d.videos,v=>{for(const x of v){if(x.state==='run')x.state='wait';x.speed=0;videos.push(x)}})
+ read(d.settings,v=>Object.assign(settings,v));read(d.protokoll,v=>{if(Array.isArray(v))book=[...v,...book]});read(d.verlauf,v=>{if(Array.isArray(v))past=v});read(d.statistik,v=>Object.assign(stats,v));read(d.videos,v=>{for(const x of v){if(x.state==='run')x.state='wait';x.speed=0;videos.push(x)};setTimeout(()=>videos.filter(x=>x.looking||x.early).forEach(videoProbe),3000)})
  stats.starts++;if(!stats.since)stats.since=Date.now();paintHeads();applySplit();document.querySelectorAll('table[data-tree],table[data-cols]').forEach(colApply)
  if(!settings.blocker)send('web',{cmd:'blocker',on:'0'})
  send('clipboard',{on:settings.clipboard?'1':'0'});setTimeout(()=>send('youtube',{cmd:'warm'}),4000)}
@@ -799,11 +799,15 @@ function videoAdd(urls,run){
  for(const url of [...new Set(urls.map(videoClean))]){
   if(videos.some(v=>v.url===url&&v.state!=='done'&&!v.offline)){log('Dieses Video ist schon in der Liste.');continue}
   const v={uuid:'y'+(++videoId),stage:'grab',state:'wait',url,title:'YouTube-Video wird geprüft …',looking:true,addedDate:Date.now(),loaded:0,total:0,run,tries:0,quality:settings.ytMode==='music'?'audio':''}
-  videos.push(v);log('YouTube-Link wird geprüft …');send('youtube',{cmd:'probe',id:'p'+v.uuid,url});videoPeek(v)
+  videos.push(v);videoSave();log('YouTube-Link wird geprüft …');videoProbe(v)
  }
  merge()
 }
 // Den Titel sofort zeigen, die genaue Prüfung läuft im Hintergrund weiter
+function videoProbe(v){
+ const n=v.probe=(v.probe||0)+1;send('youtube',{cmd:'probe',id:'p'+v.uuid,url:v.url});videoPeek(v)
+ setTimeout(()=>{if(v.probe===n&&v.looking&&videos.includes(v)){send('youtube',{cmd:'stop',id:'p'+v.uuid});ytInfo(['p'+v.uuid,'','timed out'])}},150000)
+}
 async function videoPeek(v){
  setTimeout(()=>{if(v.looking)log('YouTube lässt sich Zeit'+(settings.youtube?'':' (du bist in deMule nicht bei YouTube angemeldet)')+'. Der Esel wartet weiter.')},25000)
  if(!/[?&]v=|youtu\.be\/|\/shorts\//.test(v.url))return
@@ -814,6 +818,7 @@ async function videoPeek(v){
  merge()
 }
 function videoFault(t){
+ if(/^timed out$/.test(t))return 'YouTube hat nicht geantwortet. Internet prüfen und den Link nochmal einfügen.'
  if(/confirm your age|age.restricted|inappropriate/i.test(t))return 'Video mit Altersgrenze. Unter Servers bei YouTube anmelden, dann geht es.'
  if(/not a bot|sign in|cookies/i.test(t))return settings.youtube?'YouTube will die Anmeldung erneuert haben. Unter Servers ab- und wieder anmelden.':'YouTube verlangt eine Anmeldung. Unter Servers bei YouTube anmelden.'
  if(/private video/i.test(t))return 'Privates Video. Dafür musst du mit dem richtigen Konto angemeldet sein.'
@@ -886,7 +891,7 @@ function youtubeState(t){
  if(t==='abgelaufen'&&settings.youtube){settings.youtube=false;saveSettings();log('Die YouTube-Anmeldung ist abgelaufen. Unter Servers einmal neu anmelden.',null,'bad')}
 }
 function youtubeFresh(){if(settings.youtube&&Date.now()-settings.ytStamp>72e6)send('youtube',{cmd:'fresh'})}
-function videoSave(){clearTimeout(videoTimer);videoTimer=setTimeout(()=>send('store',{name:'videos',text:JSON.stringify(videos.filter(v=>!v.looking))}),500)}
+function videoSave(){clearTimeout(videoTimer);videoTimer=setTimeout(()=>send('store',{name:'videos',text:JSON.stringify(videos)}),500)}
 function videoLists(){
  const out={dl:[],dp:[],gl:[],gp:[]}
  for(const [stage,L,P] of [['dl','dl','dp'],['grab','gl','gp']]){
@@ -1372,6 +1377,6 @@ function scriptFile([name,text]){
  try{const d=JSON.parse(text);for(const x of Array.isArray(d)?d:d.scripts||[d])if(x&&typeof x.script==='string')add.push({...STARTER,...x,id:Date.now()+add.length})}catch{add=[{...STARTER,name:name.replace(/\.\w+$/,''),script:text,id:Date.now()}]}
  if(!add.length)return log(name+' enthält kein Skript.');scripts.push(...add);scriptAt=scripts.length-1;scriptSave(many(add.length,'Skript','Skripte')+' aus '+name+' geladen.')
 }
-log('deMule v0.7.0. Der Esel ist zurück!')
+log('deMule v0.7.1. Der Esel ist zurück!')
 send('load')
 
