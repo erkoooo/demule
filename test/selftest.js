@@ -76,6 +76,14 @@
  danach=''
  {await until(async()=>!await jd('/linkgrabberv2/isCollecting')&&grabber.links.length===0,20);send('schau',{dir:folder,seit:'1'});ok('Ordner im Blick',await until(()=>grabber.links.length>=3,30),grabber.links.length);await jd('/linkgrabberv2/clearList')}
  tagesSatz();mini(true);await wait(1200);ok('Mini-Esel',innerWidth<400&&innerHeight<120,[innerWidth,innerHeight]);say('BILD mini');await wait(2500);mini(false);await wait(1200);ok('wieder groß',innerWidth>800,[innerWidth,innerHeight]);cat='Allgemein';show(9);await wait(500);say('BILD allgemein');await wait(2500);show(3)
+ // Entpacken nach …
+ {await jd('/linkgrabberv2/clearList');await wait(1500);show(3);await collect(B+'Zweites.RAR.Probe.rar');await until(()=>grabber.links.length===1,25);grabber.select([]);await confirmLinks(false);show(3)
+  await until(()=>downloads.packages.some(p=>/Zweites/.test(p.name)),10);const q=()=>downloads.packages.find(p=>/Zweites/.test(p.name)),zeile=()=>downloads.select([downloads.order.find(r=>/Zweites/.test(r.data.name))]);zeile()
+  say('Archiv vorher',await auspackInfo([q().uuid]));ok('Knopf da',!$('auspack').hidden);await auspackSetzen([q().uuid],folder+'/Ziel');auspackZiel.clear();ok('Ziel gemerkt',await auspackOrt(q().uuid)===folder+'/Ziel',await auspackInfo([q().uuid]))
+  $('auspack').click();await wait(400);say('BILD auspack');await wait(2500);$('ctx').hidden=true
+  zeile();await start();ok('dorthin entpackt',await until(()=>past.some(e=>/Zweites/.test(e.name)&&e.to.startsWith(folder+'/Ziel')),60),past.filter(e=>/Zweites/.test(e.name)).map(e=>[e.to,e.inner]))
+  await auspackSetzen([q().uuid],folder+'/Ziel2');ok('nochmal woanders',await until(()=>past.some(e=>/Zweites/.test(e.name)&&e.to.startsWith(folder+'/Ziel2')),60),past.filter(e=>/Zweites/.test(e.name)).map(e=>[e.to,e.inner]))
+  await auspackSetzen([q().uuid],'-');auspackZiel.clear();await auspackLesen([q().uuid]);ok('nicht entpacken',auspackZiel.get(q().uuid)==='-');await auspackSetzen([q().uuid],'',true);auspackZiel.clear();await auspackLesen([q().uuid]);ok('wie immer',auspackZiel.get(q().uuid)==='',await auspackInfo([q().uuid]))}
  // Musik-Tags mit echten Liedern
  if(typeof PROBE==='object'&&PROBE?.title)say('DEIN LINK',PROBE.title,'/',PROBE.author_name);
  for(const [title,channel,duration,album] of [...(typeof PROBE==='object'&&PROBE?.title?[[PROBE.title,PROBE.author_name,0]]:[]),['Şımarık','Tarkan - Topic',236,'Ölürüm Sana'],['Du hast','Rammstein - Topic',234,'Sehnsucht'],['Blinding Lights','The Weeknd - Topic',200,'After Hours'],['Firuze','Sezen Aksu - Topic',330,'Firuze'],['Take on Me','a-ha - Topic',225,'Hunting High and Low'],['Nilüfer','Müslüm Gürses - Topic',290],['Roller','Apache 207 - Topic',158],['Bohemian Rhapsody','Queen - Topic',355,'A Night at the Opera'],['Urlaub Strandlied Nummer Acht','Peter Lustighausen - Topic',733]]){

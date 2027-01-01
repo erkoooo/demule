@@ -7,7 +7,7 @@ $('titlebar').onmousedown=e=>{if(e.target.tagName==='BUTTON')return;if(e.detail=
 // ---- Leiste und Seiten
 const labels=['Disconnect','Kad','Servers','Transfers','Search','Shared Files','Messages','IRC','Statistics','Options','Tools','Help']
 const tips=['Alle Downloads anhalten oder weiterlaufen lassen','Motor und Verbindung','Konten für Deepbrid, LinkSnappy und alle Hoster','Alle Downloads','Kleiner Browser mit Werbeblocker','Geladene Dateien und entpackte Ordner','Alles, was der Esel zu melden hat','Linksammler: neue Links prüfen und starten','Live-Statistik','Alle Einstellungen','Updates und Werkzeuge','Hilfe']
-const settings={clipboard:false,autostart:false,home:'https://duckduckgo.com/',cols:{},dirs:[],blocker:true,split:0,sort:{},youtube:false,ytStamp:0,ytQuality:'best',ytParallel:3,ytFolder:'',dirMusic:'',dirVideo:'',dirArchive:'',ytMode:'video',ytList:'ask',ytAudio:'mp3',ytTags:true,ytNumber:true,ytSubs:false,ytLang:'de,en',ytCover:true,lastUpdate:0,bremse:null,bremsTempo:500,weg:[],toene:true,nacht:false,nachtVon:1,nachtBis:7,schauDlc:true,archivTage:3}
+const settings={clipboard:false,autostart:false,home:'https://duckduckgo.com/',cols:{},dirs:[],blocker:true,split:0,sort:{},youtube:false,ytStamp:0,ytQuality:'best',ytParallel:3,ytFolder:'',dirMusic:'',dirVideo:'',dirArchive:'',ytMode:'video',ytList:'ask',ytAudio:'mp3',ytTags:true,ytNumber:true,ytSubs:false,ytLang:'de,en',ytCover:true,lastUpdate:0,bremse:null,bremsTempo:500,weg:[],toene:true,entpackOrte:[],nacht:false,nachtVon:1,nachtBis:7,schauDlc:true,archivTage:3}
 const stats={since:0,starts:0,total:0,files:0,packs:0,bad:0,unpacked:0,popups:0,peak:0,seconds:0,hours:{},days:{},hosts:{}}
 const videos=[],QUALITY=[['best','Beste Qualität'],['2160','4K (2160p)'],['1440','1440p'],['1080','1080p'],['720','720p'],['480','480p'],['audio','Musik (nur Ton)']]
 let page=3,historyData=[],motor={state:'start',text:'Der Motor startet …',version:''},ready=false,dlState='IDLE',speed=0,folder=''
@@ -272,15 +272,15 @@ class Tree{
  toggle(p){this.shut.set(p.uuid,this.open(p));this.paint()}
  twice(r){if(r.pkg)this.toggle(r.data);else if(r.data.finished){const p=this.packages.find(p=>p.uuid===r.data.packageUUID);if(p)oeffne('reveal',p.saveTo+'/'+r.data.name)}}
  selected(){return this.order.filter(r=>r.classList.contains('sel'))}
- select(rows){for(const r of this.rows.values())r.classList.toggle('sel',rows.includes(r));this.anchor=rows[0]||null}
- all(){for(const r of this.order)r.classList.add('sel')}
+ select(rows){for(const r of this.rows.values())r.classList.toggle('sel',rows.includes(r));this.anchor=rows[0]||null;this.neu?.()}
+ all(){for(const r of this.order)r.classList.add('sel');this.neu?.()}
  pick(r,e){
   const on=r.classList.contains('sel')
   if(e.button===2||e.ctrlKey){if(!on)this.select([r]);return}
   if(e.shiftKey&&this.order.includes(this.anchor)){
    const a=this.order.indexOf(this.anchor),b=this.order.indexOf(r),keep=this.anchor
    this.select(this.order.slice(Math.min(a,b),Math.max(a,b)+1));this.anchor=keep
-  }else if(e.metaKey){r.classList.toggle('sel');this.anchor=r}
+  }else if(e.metaKey){r.classList.toggle('sel');this.anchor=r;this.neu?.()}
   else this.select([r])
  }
  // Auswahl als [Link-Nummern, Paket-Nummern]; ein gewähltes Paket schließt seine Links ein
@@ -436,7 +436,7 @@ let polling=false,before=null,beforeGrab=null,ticks=0,busy=-1
 let raw={dl:[],dp:[],gl:[],gp:[]}
 function merge(){
  const y=videoLists(),dl=[...raw.dl,...y.dl],gl=[...raw.gl,...y.gl]
- tell(dl);tellGrab(gl);downloads.set([...raw.dp,...y.dp],dl);grabber.set([...raw.gp,...y.gp],gl);if(ready&&folder&&(settings.dirMusic||settings.dirVideo||settings.dirArchive))sortPackages(grabber.packages);counts();remember();retten()
+ tell(dl);tellGrab(gl);downloads.set([...raw.dp,...y.dp],dl);grabber.set([...raw.gp,...y.gp],gl);if(ready&&folder&&(settings.dirMusic||settings.dirVideo||settings.dirArchive))sortPackages(grabber.packages);counts();remember();retten();auspackKnopf()
 }
 async function poll(){
  if(!ready){merge();return}
@@ -488,7 +488,7 @@ function counts(){
 }
 function tick(){
  live();historyData.push([(speed+videos.reduce((n,v)=>n+(v.state==='run'?v.speed||0:0),0))/1024,downloads.links.filter(l=>l.running).length,downloads.links.filter(l=>l.finished).length]);if(historyData.length>120)historyData.shift();draw();syncWeb()
- poll();if(++ticks%2===0||page===4)questions();if(ticks%600===0)checkUpdate(false);if(ticks%3600===0)youtubeFresh();if(ticks%300===0)restZeigen();danachSehen();laune();if(ticks%3===0)auspackSehen();if(ticks%5===0){wegAlt();nachtSehen()}if(ticks%10===0)schauen();if(ticks===90||ticks%3600===0)archiveWeg();if(ticks%2400===0&&!busy)joke('idle',true);if(ticks%15===0&&page===2&&!$('ask').open&&!/^(INPUT|SELECT)$/.test(document.activeElement?.tagName||''))show(2)
+ poll();if(++ticks%2===0||page===4)questions();if(ticks%600===0)checkUpdate(false);if(ticks%3600===0)youtubeFresh();if(ticks%300===0)restZeigen();danachSehen();laune();if(ticks%2===0&&videos.some(v=>v.stage==='dl'&&v.state==='wait'&&(v.at||0)<=Date.now()))videoPump();if(ticks%3===0)auspackSehen();if(ticks%5===0){wegAlt();nachtSehen()}if(ticks%10===0)schauen();if(ticks===90||ticks%3600===0)archiveWeg();if(ticks%2400===0&&!busy)joke('idle',true);if(ticks%15===0&&page===2&&!$('ask').open&&!/^(INPUT|SELECT)$/.test(document.activeElement?.tagName||''))show(2)
 }
 setInterval(tick,1000)
 
@@ -504,7 +504,7 @@ function toggleRun(){
 }
 async function start(){
  if(!downloads.selected().length){if(dlState==='PAUSE')act('Weiter',jd('/downloadcontroller/pause',false));return goAll()}
- for(const v of downloads.videos())if(['pause','error'].includes(v.state)){v.state='wait';v.tries=0}
+ for(const v of downloads.videos())if(['pause','error','wait'].includes(v.state)&&v.stage==='dl'){v.state='wait';v.tries=0;v.at=0;v.brems=0;v.status=''}
  videoPump();const [l,p]=downloads.ids();if(!l.length&&!p.length)return
  await act('Start',(async()=>{
   await jd('/downloadsV2/setEnabled',true,l,p);await jd('/downloadsV2/resumeLinks',l,p)
@@ -647,6 +647,7 @@ function details(tree){
  const list=[['Name',d.name],['Größe',size(d.bytesTotal)],['Hoster',(d.hosts||[d.host]).join(', ')]]
  if(tree===downloads)list.push(['Geladen',size(r.pkg?d.kids.reduce((n,k)=>n+(k.bytesLoaded||0),0):d.bytesLoaded)+'  ('+(r.pkg?packDone(d):done(d)).toFixed(1)+' %)'],['Tempo',rate(d.speed)],['Status',cleanStatus(d.status)||'–'],['Fertig am',date(most(d,'finishedDate'))])
  else list.push(['Status',r.cells[3].textContent])
+ if(tree===downloads&&auspackZiel.has(pk.uuid))list.push(['Entpackt nach',auspackText(auspackZiel.get(pk.uuid))])
  list.push(['Hinzugefügt am',date(least(d,'addedDate'))],['Zielordner',pk.saveTo||'–']);if(r.pkg)list.push(['Dateien',String(d.childCount)]);else list.push(['Link',d.url||'–']);if(d.comment)list.push(['Kommentar',d.comment])
  ask({title:'Details',rows:list,ok:'OK',cancel:''})
 }
@@ -670,7 +671,7 @@ function downloadMenu(e){
   ...(tonlos.length?[{icon:'resume',label:'Auch als Musik laden',fn:()=>alsMusik(tonlos)}]:[]),
   ...(items.length===1&&/\.(mp3|m4a|opus|ogg|flac)$/i.test(items[0].name)?[{icon:'comment',label:'Tags bearbeiten …',bold:true,off:!items[0].finished,fn:()=>tagPick({path:items[0].path||file})}]:[]),
   {icon:'preview',label:'Vorschau',off:items.length!==1||!film||!(items[0].bytesLoaded>0),fn:()=>oeffne('launch',file)},
-  {icon:'details',label:'Details …',bold:true,off:!rows.length,fn:()=>details(downloads)},m.comment,null,m.name,m.dir,
+  {icon:'details',label:'Details …',bold:true,off:!rows.length,fn:()=>details(downloads)},m.comment,null,m.name,m.dir,...(auspackPakete().length?[{icon:'cat',label:'Entpacken nach',bold:true,sub:auspackMenu()}]:[]),
   {icon:'clear',label:'Fertige entfernen',off:!downloads.links.some(x=>x.finished),fn:clearDone},null,m.links,m.paste,null,m.web,m.category,null,
   {label:'Mehr',sub:[{label:'Sofort laden',off:!open||!(l.length||p.length),fn:()=>act('Sofort laden',jd('/downloadsV2/forceDownload',l,p))},
    {label:'Von vorn laden',fn:async()=>{if(!await ask({title:'Von vorn laden',text:'Bisher Geladenes wird verworfen.',ok:'Von vorn laden'}))return;for(const v of downloads.videos()){send('youtube',{cmd:'stop',id:v.uuid});Object.assign(v,{state:'wait',loaded:0,base:0,part:0,tries:0,force:true})}videoPump();if(l.length||p.length)act('Zurücksetzen',jd('/downloadsV2/resetLinks',l,p))}},
@@ -688,6 +689,7 @@ async function variants(link){
  const a=await ask({title:'Qualität',choices:list.map(v=>[v.id,v.name]),pick:list[0].id,ok:'Wählen'});if(a)act('Qualität',jd('/linkgrabberv2/setVariant',link.uuid,a.choice))
 }
 async function chosen([tag,path]){
+ if(tag.startsWith('entpack|'))return auspackSetzen(tag.slice(8).split(',').map(Number),path)
  if(['ytFolder','dirMusic','dirVideo','dirArchive'].includes(tag)){settings[tag]=path;saveSettings();log('Ordner gespeichert: '+path);if(page===9)show(9);return}
  if(tag.startsWith('config|')){const [,i,st,k]=tag.split('|');await act('Ordner',jd('/config/set',i,st||null,k,path));log('Ordner gespeichert: '+path);if(page===9)show(9);return}
  if(tag==='standard'){await act('Ordner',jd('/config/set',GENERAL,null,'DefaultDownloadFolder',path));folder=path;$('folder').textContent=path.split('/').slice(-2).join(' / ');log('Neuer Download-Ordner: '+path);if(page===9)show(9);return}
@@ -885,7 +887,11 @@ async function videoPeek(v){
  if(settings.ytMode!=='both'||v.topic){v.looking=false;v.early=true;log('YouTube: „'+v.title+'“ gefunden.',null,'ok');if(v.run)v.stage='dl';videoSave();videoPump()}
  merge()
 }
+// YouTube liefert gerade nicht richtig aus (zu viel auf einmal geholt). Das liegt nie am Lied
+const GEBREMST=/No player URL|player URL|HTTP Error 429|too many requests|rate.?limit|try again later|not a bot/i
+let ytRuhe=0
 function videoFault(t){
+ if(/No player URL|player URL/i.test(t))return 'YouTube liefert gerade nicht richtig aus. Später Rechtsklick → Fortsetzen.'
  if(/^timed out$/.test(t))return 'YouTube hat nicht geantwortet. Internet prüfen und den Link nochmal einfügen.'
  if(/confirm your age|age.restricted|inappropriate/i.test(t))return 'Video mit Altersgrenze. Unter Servers bei YouTube anmelden, dann geht es.'
  if(/not a bot|sign in|cookies/i.test(t))return settings.youtube?'YouTube will die Anmeldung erneuert haben. Unter Servers ab- und wieder anmelden.':'YouTube verlangt eine Anmeldung. Unter Servers bei YouTube anmelden.'
@@ -899,6 +905,7 @@ async function ytInfo([id,json,err]){
  const early=v.early;v.early=false;if(early&&['run','done'].includes(v.state))return
  let d;try{d=JSON.parse(json)}catch{}
  v.looking=false
+ if(!d&&GEBREMST.test(err||'')){if(/wird geprüft/.test(v.title))v.title='YouTube – '+v.url.replace(/^https?:\/\/(www\.)?/,'');log('YouTube bremst gerade. „'+v.title+'“ bleibt in der Liste und wird trotzdem geholt.');if(v.run)v.stage='dl';videoSave();merge();return videoPump()}
  if(!d){v.offline=true;v.title='YouTube – '+v.url.replace(/^https?:\/\/(www\.)?/,'');v.comment=videoFault(err||'Keine Antwort');log('YouTube: '+v.comment,null,'bad');videoSave();return merge()}
  if(d._type==='playlist'){
   let how=settings.ytList;if(tonListe(d)||(d.entries||[]).length&&d.entries.every(nurTon))how='music'
@@ -944,13 +951,15 @@ function videoPump(){
  if(!folder&&!settings.ytFolder)return
  let n=videos.filter(v=>v.state==='run').length
  for(const v of videos){
-  if(n>=settings.ytParallel)break
+  if(n>=(ytRuhe>Date.now()?1:settings.ytParallel))break
   if(v.stage!=='dl'||v.state!=='wait'||v.at>Date.now())continue
   n++;if(v.early)send('youtube',{cmd:'stop',id:'p'+v.uuid});v.state='run';v.status='Verbindet …';v.base=0;v.part=0;v.at=0
   const q=v.quality||settings.ytQuality,args=q==='audio'?['-f','ba/b','-x','--audio-format',settings.ytAudio]:['-f',q==='best'?'bv*+ba/b':'bv*[height<='+q+']+ba/b[height<='+q+']/b','--merge-output-format','mp4/mkv'];if(v.force)args.push('--force-overwrites')
   if(settings.ytCover&&!(q==='audio'&&settings.ytTags))args.push('--embed-metadata',...(q==='audio'&&settings.ytAudio==='opus'?[]:['--embed-thumbnail','--convert-thumbnails','jpg']))
   if(settings.ytSubs&&q!=='audio')args.push('--write-subs','--embed-subs','--sub-langs',settings.ytLang.replace(/[^\w,.*-]/g,''))
   if(settings.bremse)args.push('--limit-rate',videoTempo()+'K')
+  // Umweg: dieser Zugang braucht weder den Player noch eine Anmeldung
+  if(v.umweg)args.push('--extractor-args','youtube:player_client=visionos','--no-cookies')
   v.force=false;v.dir=v.dir||videoHome(v);send('youtube',{cmd:'load',id:v.uuid,url:v.url,dir:videoDir(v),nr:nummer(v),args:args.join('\n')})
  }
  videoSave()
@@ -968,7 +977,13 @@ function ytDone([id,path,bytes,err,info]){
  const v=videos.find(v=>v.uuid===id);if(!v||v.state!=='run')return
  v.speed=0
  if(path&&(v.quality||settings.ytQuality)==='audio'&&settings.ytTags&&!v.tagged){v.path=path;v.ext=path.split('.').pop();try{v.info=JSON.parse(info)}catch{v.info={title:v.title}};v.status='Tags werden gesucht …';merge();tagQueue(v,bytes);return}
- if(path){v.state='done';v.path=path;v.title=path.split('/').pop().replace(/\.\w+$/,'');v.ext=path.split('.').pop();v.loaded=v.total=bytes||v.total;v.finishedDate=Date.now();v.status='Fertiggestellt'}
+ if(path){v.brems=0;v.state='done';v.path=path;v.title=path.split('/').pop().replace(/\.\w+$/,'');v.ext=path.split('.').pop();v.loaded=v.total=bytes||v.total;v.finishedDate=Date.now();v.status='Fertiggestellt'}
+ else if(GEBREMST.test(err)&&(v.brems=(v.brems||0)+1)<=6){
+  // Zuerst der Umweg, danach warten: 1, 3, 5, 10 und 15 Minuten
+  const min=[0,1,3,5,10,15][v.brems-1]||0;v.umweg=v.brems%2===1;v.state='wait';v.at=Date.now()+(min*60000||4000);v.status=min?'YouTube bremst, weiter in '+many(min,'Minute','Minuten'):'Der Esel nimmt einen anderen Weg'
+  if(ytRuhe<Date.now())log('YouTube bremst gerade. Der Esel nimmt einen anderen Weg und holt ein Stück nach dem anderen.')
+  ytRuhe=Math.max(ytRuhe,Date.now()+600000);if(min)for(const x of videos)if(x!==v&&x.stage==='dl'&&x.state==='wait')x.at=Math.max(x.at||0,v.at+2000)
+ }
  else{const t=videoFault(err);v.tries++;if(v.tries<3&&/timed? ?out|connection|reset|network|temporar|5\d\d|resolve/i.test(err)){v.state='wait';v.at=Date.now()+20000;v.status='';log('„'+v.title+'“: '+t+' Neuer Versuch in 20 Sekunden.',null,'bad')}else{v.state='error';v.status=t}}
  videoSave();merge();videoPump()
 }
@@ -1184,8 +1199,8 @@ function remember(){
   }
   // Archiv geht nicht von selbst auf: dann ist es mit dem Laden fertig
   if(wartend.has(key)&&!e.asked){if(packtAus||files.some(k=>k.extractionStatus==='RUNNING'))wartend.set(key,Date.now());else if(Date.now()-wartend.get(key)>25000){wartend.delete(key);fertig(e)}}
-  if(!e.to&&!e.asked&&files.some(k=>k.extractionStatus==='SUCCESSFUL')&&!files.some(k=>k.extractionStatus&&k.extractionStatus!=='SUCCESSFUL'&&!/^(NA|ERROR.*)$/.test(k.extractionStatus))){
-   e.asked=true;const since=least({kids:files},'finishedDate');whereTo().then(own=>send('unpacked',{id:key,path:own||p.saveTo,since:String(since),files:e.files.join('\n')}))
+  if(!e.to&&!e.asked&&!e.warten&&files.some(k=>k.extractionStatus==='SUCCESSFUL')&&!files.some(k=>k.extractionStatus&&k.extractionStatus!=='SUCCESSFUL'&&!/^(NA|ERROR.*)$/.test(k.extractionStatus))){
+   e.asked=true;const since=e.nochmal||least({kids:files},'finishedDate');auspackOrt(p.uuid).then(async o=>o||await whereTo()).then(own=>send('unpacked',{id:key,path:own||p.saveTo,since:String(since),files:e.files.join('\n')}))
   }
  }
 }
@@ -1428,7 +1443,7 @@ async function platzPruefen(dazu=[]){
  const offen=x=>Math.max(0,(x.bytesTotal>0?x.bytesTotal:0)-(x.bytesLoaded||0)),ort=new Map([...raw.dp,...raw.gp].map(p=>[p.uuid,p.saveTo]))
  const last=new Map(),leg=(d,a,b)=>{if(!d)return;const x=last.get(d)||[0,0];x[0]+=a;x[1]+=b;last.set(d,x)}
  const eigen=await whereTo()
- for(const x of [...raw.dl.filter(l=>l.enabled&&!l.finished),...dazu]){const d=ort.get(x.packageUUID)||folder;leg(d,offen(x),0);if(ARCHIVE.test(x.name))leg(eigen||d,0,x.bytesTotal>0?x.bytesTotal:0)}
+ for(const x of [...raw.dl.filter(l=>l.enabled&&!l.finished),...dazu]){const d=ort.get(x.packageUUID)||folder;leg(d,offen(x),0);if(ARCHIVE.test(x.name))leg(auspackZiel.get(x.packageUUID)||eigen||d,0,x.bytesTotal>0?x.bytesTotal:0)}
  for(const v of videos)if(v.stage==='dl'&&['run','wait'].includes(v.state))leg(v.dir||videoHome(v),Math.max(0,(v.total||0)-(v.loaded||0)),0)
  const dirs=[...last.keys()];if(!dirs.length)return
  const frei=await new Promise(r=>{platzFragen.push(r);send('platz',{paths:dirs.join('\n')})}),vol=new Map()
@@ -1556,6 +1571,50 @@ function tagesSatz(){
  const a=n>0?'Gestern hat der Esel '+size(n)+' geschleppt':'Gestern hatte der Esel frei',b=w?', '+(w===1?'ein Paket wartet':w+' Pakete warten')+' noch.':', heute wartet nichts.'
  log(a+b,null,'fun')
 }
+
+// ---- Entpacken nach …: pro Paket wählen, wohin. '' = wie immer, '-' = gar nicht
+const auspackZiel=new Map(),kurzPfad=d=>d.replace(/^\/Users\/[^/]+/,'~').replace(/^\/Volumes\//,''),auspackText=z=>z==='-'?'gar nicht':z?kurzPfad(z):'wie immer'
+function auspackPakete(){const l=downloads.items().filter(x=>typeof x.uuid==='number'&&ARCHIVE.test(x.name)),ids=new Set(l.map(x=>x.packageUUID));return downloads.packages.filter(p=>ids.has(p.uuid))}
+async function auspackInfo(ids){return (await jd('/extraction/getArchiveInfo',[],ids))||[]}
+async function auspackLesen(ids){
+ for(const id of ids)try{const a=(await auspackInfo([id])).map(x=>x.settings||{})[0];if(a)auspackZiel.set(id,a.autoExtract===false?'-':a.extractPath||'')}catch{}
+}
+async function auspackOrt(id){await auspackLesen([id]);const z=auspackZiel.get(id);return z==='-'?'':z||''}
+function auspackKnopf(){
+ const p=auspackPakete(),k=$('auspack');k.hidden=!p.length||page!==3;if(!p.length)return
+ const neu=p.filter(x=>!auspackZiel.has(x.uuid)).map(x=>x.uuid);if(neu.length&&ready)auspackLesen(neu).then(()=>{if(!k.hidden)auspackKnopf()})
+ const z=new Set(p.map(x=>auspackZiel.get(x.uuid)||''));k.title='Wohin das Archiv entpackt wird. Jetzt: '+(z.size>1?'verschieden':auspackText([...z][0]))
+}
+function auspackMenu(){
+ const p=auspackPakete(),ids=p.map(x=>x.uuid),ist=z=>p.length>0&&p.every(x=>(auspackZiel.get(x.uuid)||'')===z),hier=p.length>0&&p.every(x=>x.saveTo&&auspackZiel.get(x.uuid)===x.saveTo)
+ const orte=settings.entpackOrte.filter(d=>!p.some(x=>x.saveTo===d))
+ return [{label:'Wie immer',on:ist(''),fn:()=>auspackSetzen(ids,'')},{label:'Gleicher Ordner wie das Archiv',on:hier,fn:()=>auspackSetzen(ids,'.')},
+  ...(orte.length?[null,...orte.map(d=>({label:kurzPfad(d),on:ist(d),fn:()=>auspackSetzen(ids,d)}))]:[]),null,
+  {label:'Ordner auswählen …',bold:true,fn:()=>send('choose',{tag:'entpack|'+ids.join(',')})},{label:'Nicht entpacken',on:ist('-'),fn:()=>auspackSetzen(ids,'-')}]
+}
+async function auspackSetzen(ids,ziel,still){
+ const packs=downloads.packages.filter(p=>ids.includes(p.uuid)),vorher=packs.map(p=>[p.uuid,auspackZiel.get(p.uuid)||'']);if(!packs.length)return
+ if(ziel&&ziel!=='-'&&ziel!=='.'){settings.entpackOrte=[ziel,...settings.entpackOrte.filter(d=>d!==ziel)].slice(0,6);saveSettings()}
+ const fertige=[]
+ for(const p of packs){
+  const z=ziel==='.'?p.saveTo:ziel,liste=await act('Entpacken nach',auspackInfo([p.uuid]))||[];if(!liste.length){log('„'+p.name+'“ ist kein Archiv, das der Esel kennt.');continue}
+  for(const a of liste)await act('Entpacken nach',jd('/extraction/setArchiveSettings',a.archiveId,{...a.settings,archiveId:a.archiveId,autoExtract:z!=='-',extractPath:z==='-'?'':z}))
+  auspackZiel.set(p.uuid,z);const k=(p.kids||[]).filter(x=>ARCHIVE.test(x.name));if(!still&&z!=='-'&&k.length&&k.every(x=>x.finished))fertige.push(p)
+ }
+ auspackKnopf();if(still)return
+ log((packs.length===1?'„'+packs[0].name+'“':many(packs.length,'Paket','Pakete'))+(ziel==='-'?' wird nicht entpackt.':ziel===''?' wird wie immer entpackt.':ziel==='.'?' wird im gleichen Ordner entpackt.':' wird entpackt nach '+kurzPfad(ziel)+'.'),null,'ok')
+ merke('Entpacken nach',async()=>{for(const [id,z] of vorher)await auspackSetzen([id],z,true)})
+ if(fertige.length)auspackNochmal(fertige)
+}
+// Schon fertig geladen: gleich (nochmal) dorthin auspacken
+async function auspackNochmal(packs){
+ for(const p of packs){const e=past.find(x=>x.key===pastKey(p));if(e)Object.assign(e,{to:'',asked:false,warten:true,nochmal:Date.now()-1000});wartend.set(pastKey(p),Date.now())}
+ await act('Entpacken',jd('/extraction/startExtractionNow',[],packs.map(p=>p.uuid)));await wait(2500)
+ for(let i=0;i<3600;i++){let n=1;try{n=((await jd('/extraction/getQueue'))||[]).length}catch{};if(!n)break;await wait(1000)}
+ for(const p of packs){const e=past.find(x=>x.key===pastKey(p));if(e)e.warten=false}poll()
+}
+$('auspack').onclick=e=>{e.stopPropagation();const p=auspackPakete();if(p.length)openMenu(e,'Entpacken nach',auspackMenu())}
+downloads.neu=auspackKnopf
 
 // ---- Statistik
 const two=n=>String(n).padStart(2,'0'),dayKey=d=>d.getFullYear()+'-'+two(d.getMonth()+1)+'-'+two(d.getDate()),hourKey=d=>dayKey(d)+'T'+two(d.getHours())
@@ -1719,6 +1778,6 @@ function scriptFile([name,text]){
  try{const d=JSON.parse(text);for(const x of Array.isArray(d)?d:d.scripts||[d])if(x&&typeof x.script==='string')add.push({...STARTER,...x,id:Date.now()+add.length})}catch{add=[{...STARTER,name:name.replace(/\.\w+$/,''),script:text,id:Date.now()}]}
  if(!add.length)return log(name+' enthält kein Skript.');scripts.push(...add);scriptAt=scripts.length-1;scriptSave(many(add.length,'Skript','Skripte')+' aus '+name+' geladen.')
 }
-log('deMule v0.9.0. Der Esel ist zurück!')
+log('deMule v0.9.1. Der Esel ist zurück!')
 send('load')
 
