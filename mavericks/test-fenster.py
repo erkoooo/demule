@@ -26,4 +26,6 @@ if ui:
         if js(ui,'ready'):break
         time.sleep(1)
     ok('Motor verbunden',js(ui,'ready'));print(subprocess.run("lsappinfo list | grep -iE 'chromium|demule|electron' | head; ls ~/Applications 2>/dev/null",shell=True,capture_output=True,text=True).stdout)
+    js(ui,"send('weg')");time.sleep(4);bild('fenster-weg');a=js(ui,'tickZuletzt');time.sleep(4);ok('läuft ausgeblendet weiter',js(ui,'tickZuletzt')-a>2000,js(ui,'JSON.stringify([fenster().outerBounds.left,fenster().outerBounds.top])'));js(ui,"send('front')");time.sleep(2);bild('fenster-da');ok('wieder da',js(ui,'fenster().outerBounds.left')>=0)
+    js(ui,"mini(true)");time.sleep(2);bild('fenster-mini');js(ui,"mini(false)");time.sleep(1)
     js(ui,"send('close')")

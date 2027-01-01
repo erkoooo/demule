@@ -1,6 +1,6 @@
 // deMule für Mavericks. Gleiche Oberfläche und gleicher Motor wie die große App,
 // hier trägt ein altes Electron das Fenster, weil das WebKit von 10.9 zu alt ist.
-const {app,BrowserWindow,ipcMain,dialog,shell,clipboard,Menu,powerSaveBlocker}=require('electron')
+const {app,Tray,BrowserWindow,ipcMain,dialog,shell,clipboard,Menu,powerSaveBlocker}=require('electron')
 const fs=require('fs'),path=require('path'),os=require('os'),http=require('http'),https=require('https'),crypto=require('crypto')
 const {spawn,execFile}=require('child_process'),{URL}=require('url')
 const HOME=os.homedir(),BASE=process.env.DEMULE_BASE||path.join(HOME,process.platform==='darwin'?'Library/Application Support/demule':'.demule')
@@ -288,7 +288,7 @@ const view={on:false,process:null,alive:false,
   const state=path.join(BASE,'browser/deMule/Local State');let ls={};try{ls=JSON.parse(text(state))||{}}catch(e){}
   ls.apps=Object.assign({},ls.apps,{'notify-when-apps-keep-chrome-alive':false});try{put(state,JSON.stringify(ls),0o600)}catch(e){}
   this.on=true;this.alive=false
-  const p=launchChromium(path.join(BASE,'browser/deMule'),['--disable-features=ChromeAppsDeprecation,Translate,MediaRouter','--silent-launch','--load-and-launch-app='+to]);this.process=p
+  const p=launchChromium(path.join(BASE,'browser/deMule'),['--disable-features=ChromeAppsDeprecation,Translate,MediaRouter,IntensiveWakeUpThrottling','--silent-launch','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows','--load-and-launch-app='+to]);this.process=p
   const over=e=>{if(this.process!==p)return;this.process=null;if(closing)return;if(this.alive)finish();else this.fail(e&&e.message||'beendet')}
   p.on('exit',()=>over());p.on('error',over);this.timer=setTimeout(()=>{if(!this.alive&&!closing)this.fail('keine Antwort')},45000)
  },
@@ -361,6 +361,7 @@ const actions={
  async container(){for(const f of await open({properties:['openFile','multiSelections'],filters:[{name:'Container',extensions:['dlc','ccf','rsdf']}]}))js('container',[path.basename(f),fs.readFileSync(f).toString('base64')])},
  clipboard(d){clearInterval(clipTimer);if(d.on!=='1')return;clipText=clipboard.readText();clipTimer=setInterval(()=>{const t=clipboard.readText();if(t===clipText)return;clipText=t;if(t.length<5e5&&/https?:\/\//.test(t))js('copied',t)},1000)},
  front(){if(view.on)return order('ui',{fn:'vorn'});if(win.isMinimized())win.restore();win.show();win.focus();if(app.focus)app.focus()},
+ weg(){if(win)win.hide()},
  close(){quit()},min(){win.minimize()},zoom(){win.isMaximized()?win.unmaximize():win.maximize()}
 }
 function handle(d){if(!d||!Object.prototype.hasOwnProperty.call(actions,d.action))return;Promise.resolve().then(()=>actions[d.action](d)).catch(x=>say('Das hat nicht geklappt: '+x.message))}
@@ -385,6 +386,14 @@ function show(){
  win.loadFile(path.join(__dirname,'index.html'),{query:{style:prefs.frame||'xp'}})
  win.once('ready-to-show',()=>{if(splash)splash.destroy();splash=null;if(!closing)win.show()})
 }
+// Der Eselkopf oben in der Menüleiste
+let kopf=null
+function eselkopf(){
+ const f=path.join(RES,'kopfTemplate.png');if(!fs.existsSync(f))return
+ try{kopf=new Tray(f)}catch(e){return}
+ kopf.setToolTip('deMule');kopf.on('click',()=>actions.front())
+ kopf.on('right-click',()=>kopf.popUpContextMenu(Menu.buildFromTemplate([{label:'deMule öffnen',click:()=>actions.front()},{label:'Mini-Esel',click:()=>{actions.front();js('mini',true)}},{label:'Ausblenden',click:()=>view.on?order('ui',{fn:'verstecken'}):win.hide()},{type:'separator'},{label:'Beenden',click:quit}])))
+}
 function greet(){
  const logo=path.join(RES,'logo.png');if(!fs.existsSync(logo))return
  const s=require('electron').nativeImage.createFromPath(logo).getSize(),h=Math.round(330*s.height/s.width)
@@ -395,6 +404,7 @@ if(!app.requestSingleInstanceLock())app.exit(0)
 app.on('second-instance',()=>actions.front());app.on('activate',()=>{if(view.alive&&view.on)actions.front();else if(win&&!closing)win.show()})
 app.on('before-quit',e=>{if(!closing){e.preventDefault();quit()}});app.on('window-all-closed',()=>{})
 app.on('ready',()=>{
+ eselkopf()
  powerSaveBlocker.start('prevent-app-suspension')
  Menu.setApplicationMenu(Menu.buildFromTemplate([{label:'deMule',submenu:[{label:'deMule ausblenden',role:'hide'},{type:'separator'},{label:'Beenden',accelerator:'CmdOrCtrl+Q',click:quit}]},{label:'Bearbeiten',submenu:[{label:'Rückgängig',role:'undo'},{type:'separator'},{label:'Ausschneiden',role:'cut'},{label:'Kopieren',role:'copy'},{label:'Einfügen',role:'paste'},{label:'Alles auswählen',accelerator:'CmdOrCtrl+A',click:()=>js('selectEverything',null)}]}]))
  bridge.listen(0,'127.0.0.1',()=>{bridgePort=bridge.address().port;greet();fs.existsSync(path.join(RES,'fenster'))?view.start():show()})

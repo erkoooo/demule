@@ -76,6 +76,8 @@
  danach=''
  {await until(async()=>!await jd('/linkgrabberv2/isCollecting')&&grabber.links.length===0,20);send('schau',{dir:folder,seit:'1'});ok('Ordner im Blick',await until(()=>grabber.links.length>=3,30),grabber.links.length);await jd('/linkgrabberv2/clearList')}
  tagesSatz();mini(true);await wait(1200);ok('Mini-Esel',innerWidth<400&&innerHeight<120,[innerWidth,innerHeight]);say('BILD mini');await wait(2500);mini(false);await wait(1200);ok('wieder groß',innerWidth>800,[innerWidth,innerHeight]);cat='Allgemein';show(9);await wait(500);say('BILD allgemein');await wait(2500);show(3)
+ // Ausblenden: läuft es wirklich weiter?
+ {const z=tickZuletzt;let n=0,l=z;send('weg');const b=Date.now();while(Date.now()-b<15000){await wait(300);if(tickZuletzt!==l){l=tickZuletzt;n++}}say('BILD weg');ok('läuft ausgeblendet weiter',n>=10,n);await wait(1500);send('front');await wait(1500);ok('wieder da',document.visibilityState==='visible',document.visibilityState)}
  // Entpacken nach …
  {await jd('/linkgrabberv2/clearList');await wait(1500);show(3);await collect(B+'Zweites.RAR.Probe.rar');await until(()=>grabber.links.length===1,25);grabber.select([]);await confirmLinks(false);show(3)
   await until(()=>downloads.packages.some(p=>/Zweites/.test(p.name)),10);const q=()=>downloads.packages.find(p=>/Zweites/.test(p.name)),zeile=()=>downloads.select([downloads.order.find(r=>/Zweites/.test(r.data.name))]);zeile()

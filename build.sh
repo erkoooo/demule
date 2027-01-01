@@ -5,7 +5,7 @@ python3 assemble.py
 D=deMule.app/Contents
 mkdir -p "$D/MacOS" "$D/Resources"
 cp Info.plist "$D/"
-cp index.html demule.icns logo.png ui/blocker.js ui/entfernen.js "$D/Resources/"
+cp index.html demule.icns logo.png kopfTemplate*.png ui/blocker.js ui/entfernen.js "$D/Resources/"
 # Filterlisten für den Werbeblocker (EasyList, EasyPrivacy, EasyList Germany)
 mkdir -p listen
 for u in easylist/easylist easylist/easyprivacy easylistgermany/easylistgermany; do curl -fsSL --retry 3 -o "listen/$(basename $u).txt" "https://easylist.to/$u.txt"; done

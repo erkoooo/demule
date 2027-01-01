@@ -43,7 +43,8 @@ function show(i){
   button('Nach Updates suchen',()=>checkUpdate(true))
   button('DLC öffnen …',()=>send('container'));button('Motor neu starten',()=>send('motor'))
   const f=el('fieldset'),x=el('select');f.append(el('legend','Nach dem letzten Download'));for(const [v,t] of [['','Nichts tun'],['schlaf','Mac schlafen legen'],['aus','Mac ausschalten']]){const o=el('option',t);o.value=v;x.append(o)};x.value=danach;x.onchange=()=>danachSetzen(x.value)
-  f.append(optionRow('Wenn alles geladen und entpackt ist',x,'Gilt für dieses eine Mal. Vorher zählt der Esel eine Minute herunter, da kannst du noch abbrechen.'));p.append(f);button('Mini-Esel',()=>mini(true)).title='Kleines Fenster mit Tempo und Balken. Doppelklick darauf bringt deMule zurück.'
+  f.append(optionRow('Wenn alles geladen und entpackt ist',x,'Gilt für dieses eine Mal. Vorher zählt der Esel eine Minute herunter, da kannst du noch abbrechen.'));p.append(f);button('Ausblenden',()=>send('weg')).title='deMule verschwindet und läuft weiter. Der Eselkopf oben in der Menüleiste holt es zurück.'
+  button('Mini-Esel',()=>mini(true)).title='Kleines Fenster mit Tempo und Balken. Doppelklick darauf bringt deMule zurück.'
   text('Archive werden nach dem Download automatisch entpackt. Passwörter und alles Weitere dazu unter Options.')
  }
  if(i===11){for(let n=0;n<labels.length;n++)text(labels[n]+'    —    '+tips[n]);text('Links einfügen, auf Click’n’Load klicken oder DLC-Dateien ins Fenster ziehen. YouTube-Links gehen genauso. Klick auf eine Spalte sortiert, der Balken über Messages lässt sich verschieben. Alles landet im Linksammler (IRC) und startet von dort. Mehrere Einträge mit ⌘-Klick, ⇧-Klick oder ⌘A auswählen, Rechtsklick öffnet das Menü. Start, Pause und Stopp gelten für die Auswahl, ohne Auswahl für alle.')}
@@ -486,7 +487,10 @@ function counts(){
  if(run!==busy){busy=run;send('busy',{n:String(run)})}
  const all=speed+videos.reduce((n,v)=>n+(v.state==='run'?v.speed||0:0),0);$('speed').textContent=(settings.bremse?'Bremse  ':'')+'↓ '+(all>0?rate(all):'0 KB/s')
 }
+let tickZuletzt=0
 function tick(){
+ // Ausgeblendet bremst macOS die Uhr der Seite, dann zählt der Kern mit
+ const jetzt=Date.now();if(jetzt-tickZuletzt<700)return;tickZuletzt=jetzt
  live();historyData.push([(speed+videos.reduce((n,v)=>n+(v.state==='run'?v.speed||0:0),0))/1024,downloads.links.filter(l=>l.running).length,downloads.links.filter(l=>l.finished).length]);if(historyData.length>120)historyData.shift();draw();syncWeb()
  poll();if(++ticks%2===0||page===4)questions();if(ticks%600===0)checkUpdate(false);if(ticks%3600===0)youtubeFresh();if(ticks%300===0)restZeigen();danachSehen();laune();ytZaehlen();if(ticks%2===0&&videos.some(v=>v.stage==='dl'&&v.state==='wait'&&(v.at||0)<=Date.now()))videoPump();if(ticks%3===0)auspackSehen();if(ticks%5===0){wegAlt();nachtSehen()}if(ticks%10===0)schauen();if(ticks===90||ticks%3600===0)archiveWeg();if(ticks%2400===0&&!busy)joke('idle',true);if(ticks%15===0&&page===2&&!$('ask').open&&!/^(INPUT|SELECT)$/.test(document.activeElement?.tagName||''))show(2)
 }
@@ -510,6 +514,14 @@ async function start(){
   await jd('/downloadsV2/setEnabled',true,l,p);await jd('/downloadsV2/resumeLinks',l,p)
   if(dlState!=='RUNNING')await jd('/downloadsV2/forceDownload',l,p)
  })())
+}
+// Sofort laden: erzwingen, an der Warteschlange und an allen Grenzen vorbei
+async function erzwingen(){
+ const [l,p]=downloads.ids(),eigen=downloads.videos().filter(v=>v.state!=='done'&&v.state!=='run'),n=downloads.items().filter(x=>!x.finished).length;if(!n)return
+ for(const v of eigen){Object.assign(v,{stage:'dl',state:'wait',tries:0,at:0,brems:0,status:'',sofort:true})}
+ if(eigen.length)videoPump()
+ if(l.length||p.length)await act('Sofort laden',(async()=>{await jd('/downloadsV2/setEnabled',true,l,p);await jd('/downloadsV2/forceDownload',l,p)})())
+ log((n===1?'Eine Datei wird':many(n,'Datei','Dateien')+' werden')+' jetzt sofort geladen.',null,'ok')
 }
 const wait=ms=>new Promise(r=>setTimeout(r,ms))
 // Gewählte anhalten, der Rest läuft weiter. JDownloader lässt laufende Dateien sonst zu Ende laden.
@@ -665,7 +677,7 @@ function downloadMenu(e){
  const tonlos=downloads.videos().filter(v=>(v.quality||settings.ytQuality)!=='audio'&&!v.offline)
  openMenu(e,'Downloads',[m.prio,
   {icon:'pause',label:'Pause',off:!items.some(x=>!x.finished&&x.enabled),fn:hold},{icon:'stop',label:'Stop',off:!items.some(x=>x.running),fn:hold},
-  {icon:'resume',label:'Fortsetzen',off:!open,fn:start},{icon:'cancel',label:'Abbrechen',fn:removeDownloads},null,
+  {icon:'resume',label:'Fortsetzen',off:!open,fn:start},{icon:'prio',label:'Sofort laden',bold:true,off:!open,fn:erzwingen},{icon:'cancel',label:'Abbrechen',fn:removeDownloads},null,
   {icon:'open',label:'Datei öffnen',off:!items.length||!items.every(x=>x.finished)||items.length>1&&!unpacked(pk),fn:()=>openFile(pk,file)},
   {icon:'open',label:'Ordner öffnen',off:!pk.saveTo&&!items[0]?.path,fn:()=>openTarget(pk,items[0])},
   ...(tonlos.length?[{icon:'resume',label:'Auch als Musik laden',fn:()=>alsMusik(tonlos)}]:[]),
@@ -673,7 +685,7 @@ function downloadMenu(e){
   {icon:'preview',label:'Vorschau',off:items.length!==1||!film||!(items[0].bytesLoaded>0),fn:()=>oeffne('launch',file)},
   {icon:'details',label:'Details …',bold:true,off:!rows.length,fn:()=>details(downloads)},m.comment,null,m.name,m.dir,...(auspackPakete().length?[{icon:'cat',label:'Entpacken nach',bold:true,sub:auspackMenu()}]:[]),
   {icon:'clear',label:'Fertige entfernen',off:!downloads.links.some(x=>x.finished),fn:clearDone},null,m.links,m.paste,null,m.web,m.category,null,
-  {label:'Mehr',sub:[{label:'Sofort laden',off:!open||!(l.length||p.length),fn:()=>act('Sofort laden',jd('/downloadsV2/forceDownload',l,p))},
+  {label:'Mehr',sub:[
    {label:'Von vorn laden',fn:async()=>{if(!await ask({title:'Von vorn laden',text:'Bisher Geladenes wird verworfen.',ok:'Von vorn laden'}))return;for(const v of downloads.videos()){send('youtube',{cmd:'stop',id:v.uuid});Object.assign(v,{state:'wait',loaded:0,base:0,part:0,tries:0,force:true})}videoPump();if(l.length||p.length)act('Zurücksetzen',jd('/downloadsV2/resetLinks',l,p))}},
    {label:'Jetzt entpacken',off:!(l.length||p.length)||!items.some(x=>x.finished),fn:()=>act('Entpacken',jd('/extraction/startExtractionNow',l,p))},{label:'Im Finder zeigen',off:rows.length!==1,fn:()=>rows[0].pkg?oeffne('folder',pk.saveTo):oeffne('reveal',file)},null,...m.more]}])
 }
@@ -964,9 +976,9 @@ function videoPump(){
  if(!folder&&!settings.ytFolder)return
  let n=videos.filter(v=>v.state==='run').length;const sachte=ytSachte()
  for(const v of videos){
-  if(n>=(sachte?1:settings.ytParallel)||sachte&&ytNaechst>Date.now())break
   if(v.stage!=='dl'||v.state!=='wait'||v.at>Date.now())continue
-  n++;if(v.early)send('youtube',{cmd:'stop',id:'p'+v.uuid});v.state='run';v.status='Verbindet …';v.base=0;v.part=0;v.at=0
+  if(!v.sofort&&(n>=(sachte?1:settings.ytParallel)||sachte&&ytNaechst>Date.now()))continue
+  v.sofort=false;n++;if(v.early)send('youtube',{cmd:'stop',id:'p'+v.uuid});v.state='run';v.status='Verbindet …';v.base=0;v.part=0;v.at=0
   const q=v.quality||settings.ytQuality,args=q==='audio'?['-f','ba/b','-x','--audio-format',settings.ytAudio]:['-f',q==='best'?'bv*+ba/b':'bv*[height<='+q+']+ba/b[height<='+q+']/b','--merge-output-format','mp4/mkv'];if(v.force)args.push('--force-overwrites')
   if(settings.ytCover&&!(q==='audio'&&settings.ytTags))args.push('--embed-metadata',...(q==='audio'&&settings.ytAudio==='opus'?[]:['--embed-thumbnail','--convert-thumbnails','jpg']))
   if(settings.ytSubs&&q!=='audio')args.push('--write-subs','--embed-subs','--sub-langs',settings.ytLang.replace(/[^\w,.*-]/g,''))

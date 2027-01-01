@@ -133,7 +133,8 @@ final class Controller:NSObject,WKScriptMessageHandler,NSApplicationDelegate,WKN
  var splash:NSWindow?
  lazy var motor=Motor{ [weak self] state,text in self?.js("engine",[state,text]) }
 
- func applicationShouldTerminateAfterLastWindowClosed(_ sender:NSApplication)->Bool{true}
+ func applicationShouldTerminateAfterLastWindowClosed(_ sender:NSApplication)->Bool{false}
+ func applicationShouldHandleReopen(_ sender:NSApplication,hasVisibleWindows f:Bool)->Bool{if !f{zeigen()};return true}
  func applicationShouldTerminate(_ sender:NSApplication)->NSApplication.TerminateReply{
  if closing {return .terminateLater}
  #if !SELFTEST
@@ -161,7 +162,7 @@ final class Controller:NSObject,WKScriptMessageHandler,NSApplicationDelegate,WKN
  win=MainWindow(contentRect:NSRect(x:0,y:0,width:1024,height:738),styleMask:[.borderless,.resizable,.miniaturizable,.closable],backing:.buffered,defer:false)
  win.minSize=NSSize(width:856,height:440);win.title="deMule";
  let root=NSView(frame:NSRect(x:0,y:0,width:1024,height:738));view.frame=root.bounds;view.autoresizingMask=[.width,.height];root.addSubview(view);win.contentView=root;win.center()
- showSplash()
+ showSplash();eselkopf()
  let style=FrameStyle(rawValue:UserDefaults.standard.string(forKey:"frameStyle") ?? "") ?? .xp
  let html=try! String(contentsOf:Bundle.main.url(forResource:"index",withExtension:"html")!,encoding:.utf8)
  view.loadHTMLString(html.replacingOccurrences(of:"<body class=\"frame\" data-style=\"xp\">",with:"<body class=\"frame\" data-style=\""+style.rawValue+"\">"),baseURL:nil)
@@ -190,7 +191,27 @@ final class Controller:NSObject,WKScriptMessageHandler,NSApplicationDelegate,WKN
  if let r=win.firstResponder as? NSView,browser.tabs.contains(where:{r.isDescendant(of:$0.view)}){NSApp.sendAction(Selector(("undo:")),to:nil,from:sender)}
  else{view.evaluateJavaScript("rueckgaengig()")}
  }
- var gross:NSRect?
+ var gross:NSRect?,kopf:NSStatusItem?,uhr:Timer?
+ // Der Eselkopf oben in der Menüleiste
+ func eselkopf(){
+ let k=NSStatusBar.system.statusItem(withLength:NSStatusItem.squareLength);kopf=k
+ let bild=NSImage(named:"kopfTemplate");bild?.isTemplate=true;k.button?.image=bild;k.button?.toolTip="deMule"
+ k.button?.target=self;k.button?.action=#selector(kopfKlick);k.button?.sendAction(on:[.leftMouseUp,.rightMouseUp])
+ uhr=Timer.scheduledTimer(withTimeInterval:1,repeats:true){ [weak self] _ in MainActor.assumeIsolated{guard let self,!self.closing,!self.win.occlusionState.contains(.visible) else{return};self.view.evaluateJavaScript("typeof tick==='function'&&tick();0")}}
+ }
+ @objc func kopfKlick(){
+ guard NSApp.currentEvent?.type == .rightMouseUp else{return zeigen()}
+ let m=NSMenu();for (t,a) in [("deMule öffnen",#selector(zeigen)),("Mini-Esel",#selector(zeigeMini)),("Ausblenden",#selector(verstecken))]{m.addItem(withTitle:t,action:a,keyEquivalent:"").target=self}
+ m.addItem(.separator());m.addItem(withTitle:"Beenden",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"")
+ kopf?.menu=m;kopf?.button?.performClick(nil);kopf?.menu=nil
+ }
+ @objc func zeigen(){
+ NSApp.setActivationPolicy(.regular);if win.isMiniaturized{win.deminiaturize(nil)}
+ win.makeKeyAndOrderFront(nil);NSApp.activate(ignoringOtherApps:true)
+ }
+ @objc func zeigeMini(){zeigen();view.evaluateJavaScript("mini(true)")}
+ // Fenster und Dock-Symbol verschwinden, alles andere läuft weiter
+ @objc func verstecken(){win.orderOut(nil);NSApp.setActivationPolicy(.accessory)}
  // Freier Platz auf der Platte, auf der ein Ordner liegt (oder liegen wird)
  func platz(_ path:String)->Any{
  var u=URL(fileURLWithPath:path);while u.path != "/" && !fm.fileExists(atPath:u.path){u.deleteLastPathComponent()}
@@ -207,7 +228,7 @@ final class Controller:NSObject,WKScriptMessageHandler,NSApplicationDelegate,WKN
  }
  }
  nonisolated func userNotificationCenter(_ c:UNUserNotificationCenter,didReceive r:UNNotificationResponse,withCompletionHandler done:@escaping()->Void){
- DispatchQueue.main.async{self.win.makeKeyAndOrderFront(nil);NSApp.activate(ignoringOtherApps:true)};done()
+ DispatchQueue.main.async{self.zeigen()};done()
  }
  func energie(_ was:String){
  func skript(_ t:String){DispatchQueue.global().async{
@@ -343,8 +364,8 @@ final class Controller:NSObject,WKScriptMessageHandler,NSApplicationDelegate,WKN
  if let t=NSPasteboard.general.string(forType:.string),t.utf8.count<500_000,t.range(of:"https?://",options:.regularExpression) != nil{self.js("copied",t)}
  }}
  case "front":
- if win.isMiniaturized{win.deminiaturize(nil)}
- win.makeKeyAndOrderFront(nil);NSApp.activate(ignoringOtherApps:true)
+ zeigen()
+ case "weg":verstecken()
  case "drag":if let e=NSApp.currentEvent,e.type == .leftMouseDown {win.performDrag(with:e)}
  case "close":NSApp.terminate(nil)
  case "min":win.miniaturize(nil)
