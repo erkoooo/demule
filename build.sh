@@ -32,7 +32,7 @@ codesign --verify --strict --deep deMule.app
 # Nichts darf ein neueres macOS als 12 verlangen
 bad=0
 while read -r f; do
-  for v in $(vtool -show-build "$f" 2>/dev/null | awk '/minos|^ *version/{print $2}'); do
+  for v in $(vtool -show-build "$f" 2>/dev/null | awk '/^ *cmd /{m=$2} /^ *minos/{print $2} /^ *version/&&m~/VERSION_MIN/{print $2}'); do
     [ "${v%%.*}" -gt 12 ] && { echo "FEHLER: $f braucht macOS $v"; bad=1; }
   done
 done < <(find deMule.app -type f \( -name '*.dylib' -o -perm -u+x \))

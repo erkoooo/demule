@@ -35,5 +35,5 @@ for f in glob.glob(os.path.expanduser("~/Downloads/demule/*.mp3")):
     d=open(f,"rb").read()
     if b"T\xc3\xbcrk" in d or "Türk".encode("utf-16-le") in d:print("OK Umlaute sauber gespeichert")
 P
-Y="$HOME/Library/Application Support/demule/youtube"; for f in "$Y/deno/deno" "$Y/yt-dlp/yt-dlp_macos"; do echo "$(basename "$f") $(lipo -archs "$f") ab macOS: $(vtool -show-build "$f" | awk '/minos|^ *version/{print $2}' | tr "\n" " ")"; "$f" --version | head -1; done
+Y="$HOME/Library/Application Support/demule/youtube"; for f in "$Y/deno/deno" "$Y/yt-dlp/yt-dlp_macos"; do echo "$(basename "$f") $(lipo -archs "$f") ab macOS: $(vtool -show-build "$f" | awk '/^ *cmd /{m=$2} /^ *minos/{print $2} /^ *version/&&m~/VERSION_MIN/{print $2}' | tr "\n" " ")"; "$f" --version | head -1; done
 kill $SRV
