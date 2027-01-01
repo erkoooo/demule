@@ -455,7 +455,7 @@ function counts(){
 }
 function tick(){
  live();historyData.push([(speed+videos.reduce((n,v)=>n+(v.state==='run'?v.speed||0:0),0))/1024,downloads.links.filter(l=>l.running).length,downloads.links.filter(l=>l.finished).length]);if(historyData.length>120)historyData.shift();draw();syncWeb()
- poll();if(++ticks%2===0)questions();if(ticks%600===0)checkUpdate(false);if(ticks%3600===0)youtubeFresh();if(ticks%2400===0&&!busy)joke('idle',true);if(ticks%15===0&&page===2&&!$('ask').open&&!/^(INPUT|SELECT)$/.test(document.activeElement?.tagName||''))show(2)
+ poll();if(++ticks%2===0||page===4)questions();if(ticks%600===0)checkUpdate(false);if(ticks%3600===0)youtubeFresh();if(ticks%2400===0&&!busy)joke('idle',true);if(ticks%15===0&&page===2&&!$('ask').open&&!/^(INPUT|SELECT)$/.test(document.activeElement?.tagName||''))show(2)
 }
 setInterval(tick,1000)
 
@@ -691,9 +691,17 @@ async function captcha(c){
  if(a)act('Captcha',jd('/captcha/solve',c.id,JSON.stringify(click?a.point:a.input)));else jd('/captcha/skip',c.id,'SINGLE').catch(()=>0)
 }
 function plain(t){return new DOMParser().parseFromString(String(t).replace(/<br\s*\/?>/gi,'\n'),'text/html').body.textContent.trim()}
+// Click'n'Load: wer auf den Knopf klickt, will es. Nur für Filecrypt und Seiten, die im eigenen Browser offen sind
+function clickLoad(p){
+ const t=plain(p.title||'')+' '+plain(p.message||p.text||''),w=/^(?:https?:\/\/)?([\w.-]+)\S* (?:versucht mit JDownloader|(?:tries|wants|is trying) to)/i.exec(t)
+ if(!w||!/Links? hinzu|add(ing)? (new )?links/i.test(t))return false
+ const kurz=h=>h.toLowerCase().replace(/^www\./,''),h=kurz(w[1])
+ return /^([\w-]+\.)*filecrypt\.(cc|co|to)$/.test(h)||web.tabs.some(x=>{try{return kurz(new URL(x.url).hostname)===h}catch{return false}})
+}
 async function question(id){
  let d;try{d=await jd('/dialogs/get',id,false,true)}catch{return}
  const p=d.properties||{},still=async()=>{try{return (await jd('/dialogs/list')).includes(id)}catch{return false}}
+ if(clickLoad(p))return act('Click’n’Load',jd('/dialogs/answer',id,{closereason:'OK'}))
  const typed=/Password|Input/i.test(d.type),secret=/Password/i.test(d.type)&&!/Extract/i.test(d.type)
  log((p.title||'Frage vom Motor')+(p.archivename?' ('+p.archivename+')':''));send('front')
  const a=await ask({title:p.title||'Frage',text:(p.archivename?p.archivename+'\n':'')+plain(p.message||p.text||''),input:typed?p.defaultmessage||'':null,secret,ok:p.okbuttontext||'OK',cancel:p.cancelbuttontext||'Abbrechen',alive:still})
@@ -1323,6 +1331,6 @@ function scriptFile([name,text]){
  try{const d=JSON.parse(text);for(const x of Array.isArray(d)?d:d.scripts||[d])if(x&&typeof x.script==='string')add.push({...STARTER,...x,id:Date.now()+add.length})}catch{add=[{...STARTER,name:name.replace(/\.\w+$/,''),script:text,id:Date.now()}]}
  if(!add.length)return log(name+' enthält kein Skript.');scripts.push(...add);scriptAt=scripts.length-1;scriptSave(many(add.length,'Skript','Skripte')+' aus '+name+' geladen.')
 }
-log('deMule v0.6.2. Der Esel ist zurück!')
+log('deMule v0.6.3. Der Esel ist zurück!')
 send('load')
 
