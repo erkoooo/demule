@@ -1,0 +1,3 @@
+! Eigene Regeln von deMule
+||duckier.com^$third-party
+||duckier.com^$popup

@@ -1,0 +1,30 @@
+name: Versuch
+on:
+  push:
+    branches: [versuch-jdownloader]
+permissions:
+  contents: write
+jobs:
+  versuch:
+    runs-on: macos-15-intel
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir out; exec > >(tee out/versuch.log) 2>&1; set +e
+          curl -fsSL https://github.com/blueboxd/chromium-legacy/releases/download/stable/124.0.6367.207.1.tar.xz -o c.txz; mkdir c; tar xJf c.txz -C c; O=$(ls -d $PWD/c/*/Chromium.app)
+          lauf(){ # Name, Plist-Änderungen, Signatur, Schalter
+            rm -rf "t/$1"; mkdir -p "t/$1"; cp -R "$O" "t/$1/"; C=$PWD/t/$1/Chromium.app; P=$C/Contents/Info.plist
+            case $2 in *n*) /usr/libexec/PlistBuddy -c 'Set :CFBundleName deMule' -c 'Set :CFBundleDisplayName deMule' $P;; esac
+            case $2 in *u*) /usr/libexec/PlistBuddy -c 'Add :LSUIElement bool true' $P;; esac
+            case $2 in *s*) codesign --force --deep -s - $C 2>/dev/null;; esac
+            $C/Contents/MacOS/Chromium --user-data-dir=/tmp/p$1 --no-first-run --no-default-browser-check --lang=de --enable-logging=stderr --remote-debugging-port=9333 $3 2> out/$1.err & B=$!
+            sleep 14; screencapture -x out/$1.png; echo "== $1: $(kill -0 $B 2>/dev/null && echo läuft || { wait $B; echo beendet $?; }) Ziele: $(curl -s http://127.0.0.1:9333/json | grep '"url"' | cut -c1-90 | tr '\n' ' ')"; ls ~/Applications/*/ 2>/dev/null | head -4; kill -9 $B 2>/dev/null; pkill -9 -f Chromium.app; sleep 2; head -c 700 out/$1.err; }
+          F="--disable-features=ChromeAppsDeprecation,Translate,MediaRouter --silent-launch --load-and-launch-app=$PWD/mavericks/probe/f"
+          lauf seite - "https://easylist.to/"; lauf app - "$F"; lauf name n "$F"; lauf ui u "$F"; lauf beides nu "$F"; lauf beidessign nus "$F"; lauf uiseite u "https://easylist.to/"
+          sips -Z 700 out/*.png >/dev/null
+      - if: always()
+        run: |
+          cd out && git init -q -b versuch-ergebnis && git add -A
+          git -c user.name=demule -c user.email=demule@users.noreply.github.com commit -qm "Versuch ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" versuch-ergebnis
