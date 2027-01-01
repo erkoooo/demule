@@ -32,7 +32,7 @@ jobs:
           split -b 90m deMule.dmg out/deMule.dmg.
           cd out && git init -q -b dmg && git add -A
           git -c user.name=demule -c user.email=demule@users.noreply.github.com commit -qm "Bau ${GITHUB_SHA::7}"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" dmg
+          for i in 1 2 3 4 5; do git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" dmg && break; sleep 20; [ $i = 5 ] \&\& exit 1; done
       - uses: actions/upload-artifact@v4
         with:
           name: dmg
@@ -64,4 +64,4 @@ jobs:
         run: |
           cd out && git init -q -b intel && git add -A
           git -c user.name=demule -c user.email=demule@users.noreply.github.com commit -qm "Intel ${GITHUB_SHA::7}"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" intel
+          for i in 1 2 3 4 5; do git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" intel && break; sleep 20; [ $i = 5 ] \&\& exit 1; done

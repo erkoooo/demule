@@ -1629,12 +1629,12 @@ async function auspackImmer(p,a){
  const k=Object.keys(settings.entpackImmer);if(k.length>300)delete settings.entpackImmer[k[0]];settings.entpackImmer[p.uuid]=d;saveSettings();return d
 }
 async function auspackSetzen(ids,ziel,still){
- const packs=downloads.packages.filter(p=>ids.includes(p.uuid)),vorher=packs.map(p=>[p.uuid,auspackZiel.get(p.uuid)||'']);if(!packs.length)return
+ const von_selbst=await jd('/config/get',GRAB,null,'AutoExtractionEnabled').catch(()=>true)!==false,packs=downloads.packages.filter(p=>ids.includes(p.uuid)),vorher=packs.map(p=>[p.uuid,auspackZiel.get(p.uuid)||'']);if(!packs.length)return
  if(ziel&&ziel!=='-'&&ziel!=='.'){settings.entpackOrte=[ziel,...settings.entpackOrte.filter(d=>d!==ziel)].slice(0,6);saveSettings()}
  const fertige=[]
  for(const p of packs){
   const z=ziel==='.'?p.saveTo:ziel,liste=await act('Entpacken nach',auspackInfo([p.uuid]))||[];if(!liste.length){log('„'+p.name+'“ ist kein Archiv, das der Esel kennt.');continue}
-  for(const a of liste)await act('Entpacken nach',jd('/extraction/setArchiveSettings',a.archiveId,{...a.settings,archiveId:a.archiveId,autoExtract:z==='-'?false:z?true:null,extractPath:z==='-'?a.settings?.extractPath||'':z||(a.settings?.extractPath?await auspackImmer(p,a):'')}))
+  for(const a of liste)await act('Entpacken nach',jd('/extraction/setArchiveSettings',a.archiveId,{...a.settings,archiveId:a.archiveId,autoExtract:z!=='-'&&(!!z||von_selbst),extractPath:z==='-'?a.settings?.extractPath||'':z||(a.settings?.extractPath?await auspackImmer(p,a):'')}))
   auspackZiel.set(p.uuid,z);const k=(p.kids||[]).filter(x=>ARCHIVE.test(x.name));if(!still&&z!=='-'&&k.length&&k.every(x=>x.finished))fertige.push(p)
  }
  auspackKnopf();if(still)return
