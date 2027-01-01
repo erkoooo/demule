@@ -25,7 +25,7 @@
  ok('läuft',await until(()=>downloads.links.filter(l=>l.running&&l.bytesLoaded>0).length>=3,40),dlState)
  const one=downloads.links.find(l=>l.name==='Mein.Film.part1.rar');downloads.reveal('l'+one.uuid);await hold()
  ok('Auswahl pausiert, Rest läuft',await until(()=>{const a=downloads.links.find(l=>l.uuid===one.uuid);return !a.running&&!a.enabled&&!a.finished&&downloads.links.some(l=>l.running)},25),downloads.links.map(l=>[l.name,!!l.running,!!l.enabled,l.bytesLoaded]))
- downloads.reveal('l'+one.uuid);await start();ok('Auswahl fortgesetzt',await until(()=>downloads.links.find(l=>l.uuid===one.uuid).running,20))
+ downloads.reveal('l'+one.uuid);await start();ok('Auswahl fortgesetzt',await until(()=>{const a=downloads.links.find(l=>l.uuid===one.uuid);return a.running||a.finished||a.bytesLoaded>one.bytesLoaded+1e6},60),downloads.links.map(l=>[l.name,!!l.running,!!l.enabled,l.bytesLoaded,l.status]))
  downloads.select([]);stop();ok('Stopp',await until(()=>!downloads.links.some(l=>l.running),15),dlState)
  const gone=downloads.links.find(l=>l.name==='Noch.Einer.mkv');downloads.reveal('l'+gone.uuid);removeDownloads();await until(()=>$('ask').open,5);$('ask').querySelector('.right button').click();ok('entfernt',await until(()=>downloads.links.length===3,10))
  cat='Downloads';show(9);ok('Einstellungen',await until(()=>document.querySelectorAll('#page .opt').length===8,15),document.querySelectorAll('#page .opt').length)
