@@ -37,3 +37,7 @@ for f in glob.glob(os.path.expanduser("~/Downloads/demule/*.mp3")):
 P
 Y="$HOME/Library/Application Support/demule/youtube"; for f in "$Y/deno/deno" "$Y/yt-dlp/yt-dlp_macos"; do echo "$(basename "$f") $(lipo -archs "$f") ab macOS: $(vtool -show-build "$f" | awk '/^ *cmd /{m=$2} /^ *minos/{print $2} /^ *version/&&m~/VERSION_MIN/{print $2}' | tr "\n" " ")"; "$f" --version | head -1; done
 kill $SRV
+# Wie lange braucht das YouTube-Werkzeug auf diesem Mac?
+ms(){ python3 -c 'import time;print(int(time.time()*1000))'; }
+for n in 1 2; do A=$(ms); "$Y/yt-dlp/yt-dlp_macos" --version >/dev/null; B=$(ms); "$Y/deno/deno" eval 'console.log(1)' >/dev/null; C=$(ms); echo "Dauer yt-dlp $((B-A)) ms, deno $((C-B)) ms"; done
+for n in 1 2; do A=$(ms); "$Y/yt-dlp/yt-dlp_macos" --ignore-config --cache-dir /tmp/ytc --js-runtimes "deno:$Y/deno/deno" -v -J https://www.youtube.com/watch?v=dHbqvXZoWeM 2>&1 >/dev/null | grep -vE '^\[debug\] (Encodings|exe|Optional|Proxy|Plugin|Loaded|Command|Python|yt-dlp)' | cut -c1-200 | head -14; echo "Prüfung gesamt $(($(ms)-A)) ms"; done

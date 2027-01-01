@@ -190,7 +190,7 @@ function restore(d){
  read(d.settings,v=>Object.assign(settings,v));read(d.protokoll,v=>{if(Array.isArray(v))book=[...v,...book]});read(d.verlauf,v=>{if(Array.isArray(v))past=v});read(d.statistik,v=>Object.assign(stats,v));read(d.videos,v=>{for(const x of v){if(x.state==='run')x.state='wait';x.speed=0;videos.push(x)}})
  stats.starts++;if(!stats.since)stats.since=Date.now();paintHeads();applySplit();document.querySelectorAll('table[data-tree],table[data-cols]').forEach(colApply)
  if(!settings.blocker)send('web',{cmd:'blocker',on:'0'})
- send('clipboard',{on:settings.clipboard?'1':'0'})}
+ send('clipboard',{on:settings.clipboard?'1':'0'});setTimeout(()=>send('youtube',{cmd:'warm'}),4000)}
 function saveSettings(){send('save',{settings:JSON.stringify(settings)})}
 
 // ---- Hilfen
@@ -1372,6 +1372,6 @@ function scriptFile([name,text]){
  try{const d=JSON.parse(text);for(const x of Array.isArray(d)?d:d.scripts||[d])if(x&&typeof x.script==='string')add.push({...STARTER,...x,id:Date.now()+add.length})}catch{add=[{...STARTER,name:name.replace(/\.\w+$/,''),script:text,id:Date.now()}]}
  if(!add.length)return log(name+' enthält kein Skript.');scripts.push(...add);scriptAt=scripts.length-1;scriptSave(many(add.length,'Skript','Skripte')+' aus '+name+' geladen.')
 }
-log('deMule v0.6.9. Der Esel ist zurück!')
+log('deMule v0.7.0. Der Esel ist zurück!')
 send('load')
 

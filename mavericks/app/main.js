@@ -193,15 +193,21 @@ const youtube={
  ready(){
   if(!this.fetching)this.fetching=(async()=>{
    if(!fs.existsSync(YTDLP)){mkdirs(TOOLS);fs.writeFileSync(YTDLP,fs.readFileSync(path.join(RES,'yt-dlp')))}
-   const [old,at]=(prefs.ytdlp||'|0').split('|')
-   if(Date.now()-Number(at)>864e5&&!this.runs.size){try{
-    const tag=JSON.parse(await request('https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest',{timeout:15000})).tag_name
-    if(tag&&tag!==old){await request('https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp',{file:YTDLP+'.neu'})
-     const t=await output(PYTHON,['-I',YTDLP+'.neu','--version']);if(/^\d{4}\./.test(t.toString())){fs.renameSync(YTDLP+'.neu',YTDLP);js('youtubeNote','YouTube-Werkzeug leise aktualisiert ('+tag+').')}}
-    pref('ytdlp',(tag||old)+'|'+Date.now())
-   }catch(e){}}
+   if(Date.now()-Number((prefs.ytdlp||'|0').split('|')[1])>864e5)this.freshen()
   })().then(()=>{this.fetching=null},e=>{this.fetching=null;throw e})
   return this.fetching
+ },
+ // Auffrischen getrennt vom Laden, damit nie ein Link darauf warten muss
+ async freshen(){
+  if(this.busy)return;this.busy=true;const old=(prefs.ytdlp||'|0').split('|')[0]
+  try{
+   await wait(20000);if(this.runs.size)return
+   const tag=JSON.parse(await request('https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest',{timeout:15000})).tag_name
+   if(tag&&tag!==old){await request('https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp',{file:YTDLP+'.neu'})
+    const t=await output(PYTHON,['-I',YTDLP+'.neu','--version']);if(!/^\d{4}\./.test(t.toString()))return
+    fs.renameSync(YTDLP+'.neu',YTDLP);js('youtubeNote','YouTube-Werkzeug leise aktualisiert ('+tag+').')}
+   pref('ytdlp',(tag||old)+'|'+Date.now())
+  }catch(e){}finally{this.busy=false}
  },
  async run(id,args,line,end){
   let tmp;this.runs.set(id,null)
@@ -221,7 +227,7 @@ const youtube={
  command(d){
   const id=d.id||'',url=d.url||'',web=/^https?:\/\//i.test(url)
   if(d.cmd==='in')this.signIn();else if(d.cmd==='out')this.signOut();else if(d.cmd==='fresh')this.refresh();else if(d.cmd==='stop')this.stop(id)
-  else if(d.cmd==='warm')this.ready().catch(()=>{})
+  else if(d.cmd==='warm')this.ready().then(()=>output(PYTHON,['-I',YTDLP,'--version']),()=>{})
   else if(d.cmd==='probe'&&web){let json='';this.run(id,['-J','--flat-playlist','--no-warnings','--',url],l=>{json+=l},(code,e)=>js('ytInfo',[id,code===0?json:'',code===0?'':this.reason(e)]))}
   else if(d.cmd==='load'&&web&&(d.dir||'')[0]==='/'){
    try{mkdirs(d.dir)}catch(e){return js('ytDone',[id,'',0,e.message,''])}

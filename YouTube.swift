@@ -59,6 +59,7 @@ import UniformTypeIdentifiers
  if !silent{done=true;window?.close()}
  }
 
+ var freshening=false
  // ---- Laden mit yt-dlp, unabhängig vom Motor
  var tools:URL{base.appendingPathComponent("youtube")}
  var ytdlp:URL{tools.appendingPathComponent("yt-dlp/yt-dlp_macos")}
@@ -85,7 +86,8 @@ import UniformTypeIdentifiers
  let t=Task{ @MainActor ()->Bool in
  let have=fm.isExecutableFile(atPath:ytdlp.path) && fm.isExecutableFile(atPath:deno.path)
  let key="ytdlpStand",parts=(UserDefaults.standard.string(forKey:key) ?? "").split(separator:"|").map(String.init)
- if have,parts.count==2,Date().timeIntervalSince1970-(Double(parts[1]) ?? 0)<86400 || !runs.isEmpty{return true}
+ // Ist alles da, geht es sofort los. Aufgefrischt wird getrennt davon, nie vor einem Download
+ if have{if parts.count != 2 || Date().timeIntervalSince1970-(Double(parts[1]) ?? 0)>86400{freshen(parts.first ?? "")};return true}
  if !have{tell("youtubeNote","Der Esel holt einmalig das YouTube-Werkzeug …")}
  do{
  if !fm.isExecutableFile(atPath:deno.path){try await unzip("https://github.com/denoland/deno/releases/latest/download/deno-"+(chip=="arm64" ? "aarch64":"x86_64")+"-apple-darwin.zip",into:"deno")}
@@ -99,6 +101,44 @@ import UniformTypeIdentifiers
  return fm.isExecutableFile(atPath:ytdlp.path) && fm.isExecutableFile(atPath:deno.path)
  }
  fetching=t;let ok=await t.value;fetching=nil;return ok
+ }
+ private func freshen(_ old:String){
+ if freshening{return};freshening=true
+ Task{
+ defer{freshening=false}
+ try? await Task.sleep(nanoseconds:20_000_000_000)
+ guard runs.isEmpty,let tag=await latest() else{return}
+ if tag != old{
+ guard let (file,res)=try? await URLSession.shared.download(from:URL(string:"https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_macos.zip")!) else{return}
+ defer{try? fm.removeItem(at:file)}
+ let new=tools.appendingPathComponent("yt-dlp-neu"),was=tools.appendingPathComponent("yt-dlp")
+ guard (res as? HTTPURLResponse)?.statusCode==200 else{return}
+ try? fm.removeItem(at:new);try? fm.createDirectory(at:new,withIntermediateDirectories:true)
+ guard await call("/usr/bin/ditto",["-xk",file.path,new.path])==0,await call(new.appendingPathComponent("yt-dlp_macos").path,["--version"])==0,runs.isEmpty else{try? fm.removeItem(at:new);return}
+ try? fm.removeItem(at:was);try? fm.moveItem(at:new,to:was)
+ tell("youtubeNote","YouTube-Werkzeug leise aktualisiert ("+tag+").")
+ }
+ UserDefaults.standard.set(tag+"|"+String(Date().timeIntervalSince1970),forKey:"ytdlpStand")
+ }
+ }
+ private func call(_ path:String,_ args:[String]) async->Int32{
+ let p=Process();p.executableURL=URL(fileURLWithPath:path);p.arguments=args;p.standardOutput=FileHandle.nullDevice;p.standardError=FileHandle.nullDevice;p.standardInput=FileHandle.nullDevice
+ return await withCheckedContinuation{c in p.terminationHandler={c.resume(returning:$0.terminationStatus)};do{try p.run()}catch{p.terminationHandler=nil;c.resume(returning:-1)}}
+ }
+ // Gleich nach dem Start holen und einmal anlaufen lassen, damit der erste Link nicht warten muss
+ private func warm(){Task{if await ready(){_=await call(deno.path,["--version"]);_=await call(ytdlp.path,["--version"])}}}
+ // Ausgabe zeilenweise und in großen Stücken lesen
+ nonisolated private static func lines(_ h:FileHandle)->AsyncStream<String>{
+ final class Rest:@unchecked Sendable{var d=Data()}
+ return AsyncStream{c in
+ let rest=Rest()
+ h.readabilityHandler={f in
+ let x=f.availableData
+ if x.isEmpty{f.readabilityHandler=nil;if !rest.d.isEmpty{c.yield(String(decoding:rest.d,as:UTF8.self))};c.finish();return}
+ rest.d.append(x)
+ while let n=rest.d.firstIndex(of:10){c.yield(String(decoding:rest.d[rest.d.startIndex..<n],as:UTF8.self));rest.d=Data(rest.d[rest.d.index(after:n)...])}
+ }
+ }
  }
  // Die Anmeldung frisch aus dem Anmeldefenster übernehmen, nur für diesen einen Lauf
  private func session() async->URL?{
@@ -125,9 +165,9 @@ import UniformTypeIdentifiers
  p.environment=["PATH":"/usr/bin:/bin","HOME":NSHomeDirectory(),"LANG":"en_US.UTF-8","TMPDIR":NSTemporaryDirectory()]
  do{try p.run()}catch{return end(-1,error.localizedDescription)}
  runs[id]=p
- async let errors:String={var t="";do{for try await l in err.fileHandleForReading.bytes.lines{t+=l+"\n";if t.count>20000{t=String(t.suffix(10000))}}}catch{};return t}()
- do{for try await l in out.fileHandleForReading.bytes.lines{if runs[id]===p{line(l)}}}catch{}
- let text=await errors
+ let errors=Task.detached{var t="";for await l in YouTube.lines(err.fileHandleForReading){t+=l+"\n";if t.count>20000{t=String(t.suffix(10000))}};return t}
+ for await l in YouTube.lines(out.fileHandleForReading){if runs[id]===p{line(l)}}
+ let text=await errors.value
  await withCheckedContinuation{(c:CheckedContinuation<Void,Never>) in DispatchQueue.global().async{p.waitUntilExit();c.resume()}}
  if let login{try? fm.removeItem(at:login)}
  guard runs[id]===p else{return}
@@ -219,7 +259,7 @@ import UniformTypeIdentifiers
  case "out":signOut()
  case "fresh":refresh()
  case "stop":stop(id)
- case "warm":Task{_=await ready()}
+ case "warm":warm()
  case "probe":
  guard URL(string:url)?.scheme?.hasPrefix("http")==true else{return}
  var json=""
