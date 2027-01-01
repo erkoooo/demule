@@ -35,10 +35,27 @@
  show(2);await wait(1500);const f=[...document.querySelectorAll('#page input')];f[0].value='deepbrid.com';f[0].oninput();f[2].value='falscherkey';[...document.querySelectorAll('#page fieldset button')][0].click()
  ok('Konto geprüft',await until(async()=>(await accounts()).some(a=>a.errorString),25),(await accounts()).map(a=>[a.hostname,a.errorString]));await wait(2500);say('BILD konten');await wait(2500)
  for(const a of await accounts())await jd('/accountsV2/removeAccounts',[a.uuid])
+ ok('Werbeblocker geladen',await until(()=>/scharf|aufgefrischt/.test(blockerText),60),blockerText)
+ show(4);await wait(800);send('web',{cmd:'go',url:B+'web'});ok('Browser',await until(()=>/ergebnis/.test(current()?.title||''),25),current()?.title)
+ ok('Werbung weg',/script=blockiert&ad=none/.test(current()?.title||''));ok('Popup gesperrt',stats.popups>0);ok('CNL im Browser',await until(()=>grabber.links.some(l=>l.name==='Click.Load.part1.rar'),25));await jd('/linkgrabberv2/clearList')
+ send('web',{cmd:'go',url:B+'behaelter.dlc'});ok('DLC im Browser',await until(()=>grabber.links.length>=3,40));await jd('/linkgrabberv2/clearList');show(4);send('web',{cmd:'go',url:'https://easylist.to/'});await wait(4000);say('BILD browser');await wait(2500)
+ // Skripte einschalten: Zusatz holen, leise neu starten
+ await wait(1500);cat='Skripte';show(9);await until(()=>[...document.querySelectorAll('#page button')].some(b=>/einschalten/.test(b.textContent)),10)
+ const sb=[...document.querySelectorAll('#page button')].find(b=>/einschalten/.test(b.textContent));if(sb){const x=Date.now();sb.click();ok('Skripte eingeschaltet, leiser Neustart',await until(()=>!calm&&book.some(e=>/Skripte sind eingeschaltet/.test(e.x)),120),Math.round((Date.now()-x)/1000)+' s')}
+ await wait(3500);ok('Motor wieder da',ready&&downloads.links.length===3);show(9);await until(()=>scripts,10);const good=[]
+ for(const [t] of TRIGGER){await jd('/config/set',EVI,EVS,'Scripts',[{...STARTER,eventTrigger:t,id:1}]).catch(()=>0);const g=await jd('/config/get',EVI,EVS,'Scripts').catch(()=>0);if(g?.[0]?.eventTrigger===t)good.push(t)}ok('Auslöser',good.length===TRIGGER.length,good)
+ scripts=[{...STARTER,name:'Test',enabled:true,eventTrigger:'ON_ARCHIVE_EXTRACTED',id:77,script:'writeFile("'+folder+'/skript.txt","lief "+archive.getName(),false);'}];await scriptSave('Skript gespeichert.')
+ // Entpacken in Ordner mit Release-Namen
+ await jd('/config/set',UNPACK,UNPACKCFG,'SubpathEnabled',true);say('SubPath vorher',await jd('/config/get',UNPACK,UNPACKCFG,'SubPath'));await jd('/config/set',UNPACK,UNPACKCFG,'SubPath','%ARCHIVENAME%')
+ await collect(B+'Mein.Release.2026.German.1080p.zip');await until(()=>grabber.links.length===1,25);grabber.select([]);await confirmLinks(true)
+ const erl=setInterval(()=>{if($('ask').open&&/Berechtig/.test($('asktitle').textContent)){say('Frage:',$('askbody').textContent.slice(0,160));$('ask').querySelector('.right button').click()}},400)
+ ok('entpackt, Ordner gemerkt',await until(()=>past.some(e=>e.to),60),past.map(e=>[e.name,e.to,e.inner]));await wait(2500);clearInterval(erl);show(5);sharedPick=past.find(e=>e.to);sharedFill();await wait(600);say('BILD shared');await wait(2500)
+ // YouTube
+ collect('https://www.youtube.com/watch?v=jNQXAC9IVRw');await until(()=>videos.length&&!videos[0].looking,150);say('YouTube:',videos.map(v=>[v.title,v.offline,v.comment,v.height,v.total]),book.filter(e=>/YouTube/.test(e.x)).map(e=>e.x));videoDrop([...videos])
  await container(['test.dlc',DLC]);ok('DLC',await until(()=>grabber.links.length>=3,40),grabber.links.map(l=>l.name));await jd('/linkgrabberv2/clearList')
  say('Dialogtyp',await jd('/dialogs/getTypeInfo','org.jdownloader.extensions.extraction.ExtractPasswordDialogInterface').catch(e=>e.message))
  await goAll();await until(()=>downloads.links.some(l=>l.running),15);await wait(1500)
- say('Meldungen:\n'+[...$('log').children].map(x=>x.textContent).join('\n'))
+ say('Meldungen:\n'+book.map(e=>e.x).join('\n'))
  send('close')
  }catch(e){say('FEHLER Ablauf',String(e),e.stack||'');send('close')}
 })()

@@ -13,7 +13,7 @@ enum FrameStyle:String, CaseIterable {case xp, vista, platinum, aqua}
  var jar:URL{dir.appendingPathComponent("JDownloader.jar")}
  let port=31289
  let report:(String,String)->Void
- var process:Process?,quitting=false,quickExits=0,ready=false
+ var quiet=false,process:Process?,quitting=false,quickExits=0,ready=false
  let session:URLSession={
  let c=URLSessionConfiguration.ephemeral
  c.connectionProxyDictionary=[:];c.timeoutIntervalForRequest=60;c.httpMaximumConnectionsPerHost=12;c.urlCache=nil
@@ -66,10 +66,10 @@ enum FrameStyle:String, CaseIterable {case xp, vista, platinum, aqua}
  do{try p.run()}catch{return report("fehler","Der Motor startet nicht: "+error.localizedDescription)}
  process=p
  try? String(p.processIdentifier).write(to:dir.appendingPathComponent("demule.pid"),atomically:true,encoding:.utf8)
- report("start","Der Motor startet …")
+ if !quiet{report("start","Der Motor startet …")}
  Task{
  while process===p,p.isRunning{
- if await alive(){ready=true;quickExits=0;return report("bereit","Der Esel ist bereit.")}
+ if await alive(){ready=true;quickExits=0;let calm=quiet;quiet=false;return report(calm ? "leise":"bereit","Der Esel ist bereit.")}
  try? await Task.sleep(nanoseconds:400_000_000)
  }
  }
@@ -80,10 +80,11 @@ enum FrameStyle:String, CaseIterable {case xp, vista, platinum, aqua}
  guard !quitting else{return}
  if Date().timeIntervalSince(began)<60{quickExits+=1}
  if quickExits>8{return report("fehler","Der Motor beendet sich immer wieder. Unter Tools neu starten.")}
- report("update","Update wird eingespielt, der Motor startet neu …")
+ report(quiet ? "pause":"update","Update wird eingespielt, der Motor startet neu …")
  Task{try? await Task.sleep(nanoseconds:700_000_000);launch()}
  }
  func restart(){
+ quiet=false
  quickExits=0
  guard let p=process else{return start()}
  p.terminate()
@@ -119,6 +120,9 @@ enum FrameStyle:String, CaseIterable {case xp, vista, platinum, aqua}
 final class Controller:NSObject,WKScriptMessageHandler,NSApplicationDelegate,WKNavigationDelegate {
  var win:NSWindow!,view:WKWebView!
  var busy=0,closing=false,activity:NSObjectProtocol?,clipboard:Timer?,clipCount=0
+ lazy var browser=Browser(host:win.contentView!,store:motor.base){ [weak self] fn,value in self?.js(fn,value) }
+ lazy var youtube=YouTube(base:motor.base){ [weak self] fn,value in self?.js(fn,value) }
+ var splash:NSWindow?
  lazy var motor=Motor{ [weak self] state,text in self?.js("engine",[state,text]) }
 
  func applicationShouldTerminateAfterLastWindowClosed(_ sender:NSApplication)->Bool{true}
@@ -132,7 +136,7 @@ final class Controller:NSObject,WKScriptMessageHandler,NSApplicationDelegate,WKN
  if alert.runModal() == .alertFirstButtonReturn {return .terminateCancel}
  }
  #endif
- closing=true;win.orderOut(nil)
+ closing=true;youtube.stopAll();win.orderOut(nil)
  motor.stop{NSApp.reply(toApplicationShouldTerminate:true)}
  return .terminateLater
  }
@@ -147,12 +151,41 @@ final class Controller:NSObject,WKScriptMessageHandler,NSApplicationDelegate,WKN
  let cfg=WKWebViewConfiguration();cfg.userContentController.add(self,name:"app")
  view=WKWebView(frame:.zero,configuration:cfg);view.navigationDelegate=self
  win=MainWindow(contentRect:NSRect(x:0,y:0,width:1024,height:738),styleMask:[.borderless,.resizable,.miniaturizable,.closable],backing:.buffered,defer:false)
- win.minSize=NSSize(width:856,height:440);win.title="demule";win.contentView=view;win.center();win.makeKeyAndOrderFront(nil);NSApp.activate(ignoringOtherApps:true)
+ win.minSize=NSSize(width:856,height:440);win.title="demule";
+ let root=NSView(frame:NSRect(x:0,y:0,width:1024,height:738));view.frame=root.bounds;view.autoresizingMask=[.width,.height];root.addSubview(view);win.contentView=root;win.center()
+ showSplash()
  let style=FrameStyle(rawValue:UserDefaults.standard.string(forKey:"frameStyle") ?? "") ?? .xp
  let html=try! String(contentsOf:Bundle.main.url(forResource:"index",withExtension:"html")!,encoding:.utf8)
  view.loadHTMLString(html.replacingOccurrences(of:"<body class=\"frame\" data-style=\"xp\">",with:"<body class=\"frame\" data-style=\""+style.rawValue+"\">"),baseURL:nil)
  }
- @objc func selectAllRows(_ sender:Any?){view.evaluateJavaScript("selectEverything()")}
+
+ // Der Esel zum Start, dann das Fenster
+ func showSplash(){
+ NSApp.activate(ignoringOtherApps:true)
+ guard let u=Bundle.main.url(forResource:"logo",withExtension:"png"),let image=NSImage(contentsOf:u) else{win.makeKeyAndOrderFront(nil);return}
+ let size=NSSize(width:330,height:330*image.size.height/image.size.width)
+ let w=NSWindow(contentRect:NSRect(origin:.zero,size:size),styleMask:.borderless,backing:.buffered,defer:false)
+ w.isOpaque=false;w.backgroundColor = .clear;w.hasShadow=false;w.level = .floating;w.isReleasedWhenClosed=false
+ let v=NSImageView(frame:NSRect(origin:.zero,size:size));v.image=image;v.imageScaling = .scaleProportionallyUpOrDown;w.contentView=v
+ w.center();w.alphaValue=0;w.orderFrontRegardless();splash=w
+ NSAnimationContext.runAnimationGroup{$0.duration=0.35;w.animator().alphaValue=1}
+ DispatchQueue.main.asyncAfter(deadline:.now()+2.2){ [self] in
+ if !closing{win.makeKeyAndOrderFront(nil)}
+ NSAnimationContext.runAnimationGroup({$0.duration=0.45;w.animator().alphaValue=0},completionHandler:{DispatchQueue.main.async{w.orderOut(nil);self.splash=nil}})
+ }
+ }
+ @objc func selectAllRows(_ sender:Any?){
+ if let r=win.firstResponder as? NSView,browser.tabs.contains(where:{r.isDescendant(of:$0.view)}){NSApp.sendAction(#selector(NSText.selectAll(_:)),to:r,from:sender)}
+ else{view.evaluateJavaScript("selectEverything()")}
+ }
+ // Nächster vorhandener Ordner, falls etwas verschoben wurde
+ func nearest(_ path:String)->URL?{
+ guard path.hasPrefix("/") else{return nil}
+ var u=URL(fileURLWithPath:path),dir:ObjCBool=false
+ while u.path != "/" && u.path != NSHomeDirectory(){if fm.fileExists(atPath:u.path,isDirectory:&dir){return dir.boolValue ? u:u.deletingLastPathComponent()};u.deleteLastPathComponent()}
+ return nil
+ }
+ func storeFile(_ name:String)->URL?{["verlauf","statistik","protokoll","videos"].contains(name) ? motor.base.appendingPathComponent(name+".json"):nil}
  func webView(_ webView:WKWebView,decidePolicyFor a:WKNavigationAction,decisionHandler:@escaping(WKNavigationActionPolicy)->Void){decisionHandler(a.request.url?.scheme=="about" ? .allow : .cancel)}
  func js(_ fn:String,_ value:Any){
  guard !closing,let data=try? JSONSerialization.data(withJSONObject:[value]) else{return}
@@ -165,8 +198,10 @@ final class Controller:NSObject,WKScriptMessageHandler,NSApplicationDelegate,WKN
  guard let d=m.body as? [String:String],let action=d["action"] else{return}
  switch action {
  case "load":
- js("restore",["settings":UserDefaults.standard.string(forKey:"settings") ?? "{}"])
- motor.start()
+ var saved=["settings":UserDefaults.standard.string(forKey:"settings") ?? "{}"]
+ for n in ["verlauf","statistik","protokoll","videos"]{if let t=try? String(contentsOf:storeFile(n)!,encoding:.utf8){saved[n]=t}}
+ js("restore",saved)
+ motor.start();browser.loadRules()
  #if SELFTEST
  if let code=ProcessInfo.processInfo.environment["DEMULE_TEST"]{view.evaluateJavaScript(code)}
  #endif
@@ -182,6 +217,35 @@ final class Controller:NSObject,WKScriptMessageHandler,NSApplicationDelegate,WKN
  catch{js("jdReply",[id,false,error.localizedDescription])}
  }
  case "motor":motor.restart()
+ case "quiet":motor.quiet=d["on"]=="1"
+ case "store":if let u=storeFile(d["name"] ?? ""){try? fm.createDirectory(at:motor.base,withIntermediateDirectories:true);try? Data((d["text"] ?? "").utf8).write(to:u,options:.atomic)}
+ case "web":browser.command(d)
+ case "youtube":youtube.command(d)
+ // Welche Ordner sind beim Entpacken neu entstanden?
+ case "unpacked":
+ let base=URL(fileURLWithPath:d["path"] ?? "/"),since=Date(timeIntervalSince1970:(Double(d["since"] ?? "") ?? 0)/1000-5)
+ let list=(try? fm.contentsOfDirectory(at:base,includingPropertiesForKeys:[.creationDateKey,.addedToDirectoryDateKey,.isDirectoryKey],options:.skipsHiddenFiles)) ?? []
+ let archives=Set((d["files"] ?? "").components(separatedBy:"\n"))
+ let fresh=list.filter{u in
+ let v=try? u.resourceValues(forKeys:[.creationDateKey,.addedToDirectoryDateKey])
+ return !archives.contains(u.lastPathComponent) && max(v?.creationDate ?? .distantPast,v?.addedToDirectoryDate ?? .distantPast)>since
+ }
+ let dirs=fresh.filter{(try? $0.resourceValues(forKeys:[.isDirectoryKey]))?.isDirectory==true}
+ js("unpackedTo",[d["id"] ?? "",dirs.count==1 && fresh.count==1 ? dirs[0].path:base.path,fresh.map{$0.lastPathComponent}.sorted()] as [Any])
+ case "check":
+ let paths=(d["paths"] ?? "").components(separatedBy:"\n");js("checked",paths.filter{fm.fileExists(atPath:$0)})
+ case "import":
+ let p=NSOpenPanel();p.allowsMultipleSelection=true;p.allowedContentTypes=[.json,.javaScript,.plainText]
+ if p.runModal() == .OK{for u in p.urls{if let t=try? String(contentsOf:u,encoding:.utf8){js("scriptFile",[u.lastPathComponent,t])}}}
+ case "export":
+ let p=NSSavePanel();p.nameFieldStringValue=d["name"] ?? "demule.txt"
+ if p.runModal() == .OK,let u=p.url{do{try (d["text"] ?? "").write(to:u,atomically:true,encoding:.utf8);say("Gespeichert: "+u.lastPathComponent)}catch{say("Speichern hat nicht geklappt: "+error.localizedDescription)}}
+ case "launch":
+ let path=d["path"] ?? "";if let u=exists(path){NSWorkspace.shared.open(u)}
+ else if let part=exists(path+".part"){
+ let type=UTType(filenameExtension:(path as NSString).pathExtension) ?? .movie
+ if let app=NSWorkspace.shared.urlForApplication(toOpen:type){NSWorkspace.shared.open([part],withApplicationAt:app,configuration:NSWorkspace.OpenConfiguration())}
+ }else{say("Die Datei gibt es noch nicht oder sie wurde verschoben.")}
  case "busy":busy=Int(d["n"] ?? "") ?? 0
  case "frame":if let style=FrameStyle(rawValue:d["style"] ?? ""){UserDefaults.standard.set(style.rawValue,forKey:"frameStyle")}
  case "files":
@@ -189,7 +253,8 @@ final class Controller:NSObject,WKScriptMessageHandler,NSApplicationDelegate,WKN
  let list=(try? fm.contentsOfDirectory(atPath:u.path)) ?? []
  js("fileList",list.filter{!$0.hasPrefix(".")}.sorted{$0.localizedStandardCompare($1) == .orderedAscending})
  case "reveal":if let u=exists(d["path"] ?? ""){NSWorkspace.shared.activateFileViewerSelecting([u])}else{say("Die Datei gibt es noch nicht oder sie wurde verschoben.")}
- case "folder":if let u=exists(d["path"] ?? ""){NSWorkspace.shared.open(u)}else{say("Der Ordner wird erst beim ersten Download angelegt.")}
+ case "folder":if let u=nearest(d["path"] ?? ""){NSWorkspace.shared.open(u)}else{say("Diesen Ordner gibt es nicht mehr.")}
+ case "trash":if let u=exists(d["path"] ?? ""){try? fm.trashItem(at:u,resultingItemURL:nil)}
  case "copy":NSPasteboard.general.clearContents();NSPasteboard.general.setString(d["text"] ?? "",forType:.string);clipCount=NSPasteboard.general.changeCount
  case "open":if let u=URL(string:d["url"] ?? ""),["http","https"].contains(u.scheme?.lowercased() ?? ""){NSWorkspace.shared.open(u)}
  case "choose":
