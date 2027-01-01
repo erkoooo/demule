@@ -284,6 +284,9 @@ const view={on:false,process:null,alive:false,
   const from=path.join(RES,'fenster'),to=path.join(BASE,'browser/fenster');mkdirs(to)
   for(const f of fs.readdirSync(from)){const a=path.join(from,f),b=path.join(to,f);let same=false;try{same=fs.statSync(b).size===fs.statSync(a).size&&fs.readFileSync(a).equals(fs.readFileSync(b))}catch(e){}if(!same)fs.writeFileSync(b,fs.readFileSync(a))}
   fs.writeFileSync(path.join(to,'config.js'),'const DEMULE='+JSON.stringify({port:bridgePort,token:TOKEN,cnl:CNL,style:prefs.frame||'xp',bau:app.getVersion()}),{mode:0o600})
+  // Chromiums Hinweis „läuft im Hintergrund weiter“ gehört nicht zu deMule
+  const state=path.join(BASE,'browser/deMule/Local State');let ls={};try{ls=JSON.parse(text(state))||{}}catch(e){}
+  ls.apps=Object.assign({},ls.apps,{'notify-when-apps-keep-chrome-alive':false});try{put(state,JSON.stringify(ls),0o600)}catch(e){}
   this.on=true;this.alive=false
   const p=launchChromium(path.join(BASE,'browser/deMule'),['--disable-features=ChromeAppsDeprecation,Translate,MediaRouter','--silent-launch','--load-and-launch-app='+to]);this.process=p
   const over=e=>{if(this.process!==p)return;this.process=null;if(closing)return;if(this.alive)finish();else this.fail(e&&e.message||'beendet')}

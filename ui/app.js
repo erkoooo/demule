@@ -633,17 +633,19 @@ function openFile(p,file){
 function downloadMenu(e){
  const rows=downloads.selected(),items=downloads.items(),[l,p]=downloads.ids(),m=menuParts(downloads,'/downloadsV2'),open=items.some(x=>!x.finished),d=rows[0]?.data,pk=downloads.packages.find(x=>x.uuid===(rows[0]?.pkg?d.uuid:d?.packageUUID))||{},file=items[0]?(items[0].path||pk.saveTo+'/'+items[0].name):''
  const film=/\.(mkv|mp4|avi|mov|webm|m4v|wmv|mp3|m4a|flac)$/i.test(items[0]?.name||'')
+ const tonlos=downloads.videos().filter(v=>(v.quality||settings.ytQuality)!=='audio'&&!v.offline)
  openMenu(e,'Downloads',[m.prio,
   {icon:'pause',label:'Pause',off:!items.some(x=>!x.finished&&x.enabled),fn:hold},{icon:'stop',label:'Stop',off:!items.some(x=>x.running),fn:hold},
   {icon:'resume',label:'Fortsetzen',off:!open,fn:start},{icon:'cancel',label:'Abbrechen',fn:removeDownloads},null,
   {icon:'open',label:'Datei öffnen',off:!items.length||!items.every(x=>x.finished)||items.length>1&&!unpacked(pk),fn:()=>openFile(pk,file)},
   {icon:'open',label:'Ordner öffnen',off:!pk.saveTo&&!items[0]?.path,fn:()=>openTarget(pk,items[0])},
+  ...(tonlos.length?[{icon:'resume',label:'Auch als Musik laden',fn:()=>alsMusik(tonlos)}]:[]),
+  ...(items.length===1&&/\.(mp3|m4a|opus|ogg|flac)$/i.test(items[0].name)?[{icon:'comment',label:'Tags bearbeiten …',bold:true,off:!items[0].finished,fn:()=>tagPick({path:items[0].path||file})}]:[]),
   {icon:'preview',label:'Vorschau',off:items.length!==1||!film||!(items[0].bytesLoaded>0),fn:()=>oeffne('launch',file)},
   {icon:'details',label:'Details …',bold:true,off:!rows.length,fn:()=>details(downloads)},m.comment,null,m.name,m.dir,
   {icon:'clear',label:'Fertige entfernen',off:!downloads.links.some(x=>x.finished),fn:clearDone},null,m.links,m.paste,null,m.web,m.category,null,
   {label:'Mehr',sub:[{label:'Sofort laden',off:!open||!(l.length||p.length),fn:()=>act('Sofort laden',jd('/downloadsV2/forceDownload',l,p))},
    {label:'Von vorn laden',fn:async()=>{if(!await ask({title:'Von vorn laden',text:'Bisher Geladenes wird verworfen.',ok:'Von vorn laden'}))return;for(const v of downloads.videos()){send('youtube',{cmd:'stop',id:v.uuid});Object.assign(v,{state:'wait',loaded:0,base:0,part:0,tries:0,force:true})}videoPump();if(l.length||p.length)act('Zurücksetzen',jd('/downloadsV2/resetLinks',l,p))}},
-   {label:'Tags bearbeiten …',off:downloads.videos().length!==1||downloads.videos()[0].state!=='done'||!/^(mp3|m4a|opus)$/.test(downloads.videos()[0].ext||''),fn:()=>tagPick(downloads.videos()[0])},
    {label:'Jetzt entpacken',off:!(l.length||p.length)||!items.some(x=>x.finished),fn:()=>act('Entpacken',jd('/extraction/startExtractionNow',l,p))},{label:'Im Finder zeigen',off:rows.length!==1,fn:()=>rows[0].pkg?oeffne('folder',pk.saveTo):oeffne('reveal',file)},null,...m.more]}])
 }
 function grabMenu(e){
@@ -862,6 +864,14 @@ async function ytInfo([id,json,err]){
   if(settings.ytMode==='both'&&!v.quality){const m={...v,uuid:'y'+(++videoId),quality:'audio'};videoMeasure(m);videos.splice(videos.indexOf(v)+1,0,m)}
  }
  videoSave();merge();videoPump()
+}
+// Zum Video zusätzlich die Musik holen
+function alsMusik(list){
+ for(const v of list){
+  if(videos.some(x=>x.url===v.url&&x.quality==='audio'&&x.stage==='dl')){log('„'+v.title+'“ ist als Musik schon in der Liste.');continue}
+  const m={uuid:'y'+(++videoId),stage:'dl',state:'wait',url:v.url,title:v.title,duration:v.duration,sizes:v.sizes,group:v.group,nr:v.nr,quality:'audio',addedDate:Date.now(),loaded:0,total:0,tries:0};videoMeasure(m);videos.splice(videos.indexOf(v)+1,0,m)
+ }
+ videoSave();videoPump();merge()
 }
 function videoMeasure(v){v.total=v.sizes?.[v.quality||settings.ytQuality]||0}
 const safe=n=>n.replace(/[\/:\\]/g,'-').replace(/^\.+/,'').trim().slice(0,120)||'YouTube'
@@ -1116,7 +1126,7 @@ function sharedFill(){
   row.insertCell().textContent=size(e.size);row.insertCell().textContent=new Date(e.at).toLocaleString('de-CH',{dateStyle:'short',timeStyle:'short'});const d=row.insertCell();d.textContent=(gone.has(at)?'(verschoben) ':'')+at.replace(/^\/Users\/[^/]+/,'~');d.title=at
   if(gone.has(at))row.classList.add('off');if(e===sharedPick||sharedMany.includes(e))row.classList.add('sel')
   row.onmousedown=v=>sharedClick(e,v);row.ondblclick=()=>sharedOpen(e)
-  row.oncontextmenu=v=>{v.preventDefault();if(sharedMany.length>1)return openMenu(v,sharedMany.length+' Einträge',[{icon:'comment',label:'Tags zusammen bearbeiten …',bold:true,off:!sharedMusic().length,fn:()=>batchOpen(sharedMusic())},null,{icon:'cancel',label:'Aus dem Verlauf nehmen',fn:sharedForget}]);openMenu(v,'Shared Files',[{icon:'open',label:'Zielordner öffnen',bold:true,fn:()=>sharedOpen(e)},{icon:'links',label:'Ordner der Archive öffnen',fn:()=>send('folder',{path:e.saveTo})},{icon:'comment',label:'Tags bearbeiten …',off:!(e.files.length===1&&isMusic(e.files[0])&&!e.to),fn:()=>{sharedPick=e;sharedMany=[e];sharedMark();sharedInside()}},{icon:'preview',label:'Datei öffnen',off:!e.path,fn:()=>send('launch',{path:e.path})},null,{icon:'cancel',label:'Aus dem Verlauf nehmen',fn:()=>{past=past.filter(x=>x!==e);pastSave();sharedFill()}}])}
+  row.oncontextmenu=v=>{v.preventDefault();if(sharedMany.length>1)return openMenu(v,sharedMany.length+' Einträge',[{icon:'comment',label:'Tags zusammen bearbeiten …',bold:true,off:!sharedMusic().length,fn:()=>batchOpen(sharedMusic())},null,{icon:'cancel',label:'Aus dem Verlauf nehmen',fn:sharedForget}]);openMenu(v,'Shared Files',[{icon:'open',label:'Zielordner öffnen',bold:true,fn:()=>sharedOpen(e)},{icon:'links',label:'Ordner der Archive öffnen',fn:()=>send('folder',{path:e.saveTo})},{icon:'comment',label:'Tags bearbeiten …',fn:()=>{if(!(e.files.length===1&&isMusic(e.files[0])&&!e.to))return eselSagt(e.to||e.files.length!==1?'Hier liegen mehrere Dateien.':'„'+e.files[0]+'“ ist keine Musik.',e.to||e.files.length!==1?'Klick den Eintrag an. Unten steht der Inhalt, und neben jedem Lied geht es zu den Tags.':'Tags gibt es nur bei Liedern, zum Beispiel MP3. Beim YouTube-Video in den Transfers: Rechtsklick → „Auch als Musik laden“.');sharedPick=e;sharedMany=[e];sharedMark();sharedInside()}},{icon:'preview',label:'Datei öffnen',off:!e.path,fn:()=>send('launch',{path:e.path})},null,{icon:'cancel',label:'Aus dem Verlauf nehmen',fn:()=>{past=past.filter(x=>x!==e);pastSave();sharedFill()}}])}
  }
  if(!list.length)t.insertRow().insertCell().textContent='Noch nichts geladen.';if(!editing)sharedInside()
 }
