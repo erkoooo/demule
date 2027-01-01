@@ -1,0 +1,6 @@
+demule.app/
+dmg/
+*.dmg
+index.html
+verify.swift
+.DS_Store
