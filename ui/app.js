@@ -723,6 +723,7 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Escape')$('ctx').hidden=true
  if(e.metaKey&&!e.shiftKey&&e.key==='z'&&!/^(INPUT|TEXTAREA)$/.test(e.target?.tagName||'')){e.preventDefault();rueckgaengig();return}
  if(page===5&&e.metaKey&&e.key==='a'&&!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName||'')){e.preventDefault();sharedAll();return}
+ if(page===5&&/^Arrow(Up|Down)$/.test(e.key)&&$('blick')&&!$('ask').open&&!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName||'')){e.preventDefault();blickSchritt(e.key==='ArrowDown'?1:-1);return}
  const t=page===3?downloads:page===7?grabber:null
  if(!t||$('dlg').open||$('ask').open||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName||''))return
  if(e.metaKey&&e.key==='a'){e.preventDefault();t.all()}
@@ -1281,7 +1282,7 @@ function sharedMusic(){return [...new Set(sharedMany.flatMap(e=>e.to?[]:e.files.
 function readTags(json){let d={};try{d=JSON.parse(json)}catch{};const t={};for(const src of [d.format?.tags,d.streams?.find(s=>s.codec_type==='audio')?.tags])for(const k in src||{})t[k.toLowerCase()]??=String(src[k]).normalize('NFC');return [t,+d.format?.duration||0]}
 function batchOpen(paths){
  if(!paths.length)return;if(paths.length===1)return editTags(paths[0])
- paths=[...paths].sort((a,b)=>a.localeCompare(b,'de',{numeric:true}));editing={batch:paths,tags:{},found:{},cover:'',open:paths.length}
+ blickMerker.clear();$('inside').classList.remove('mitblick');paths=[...paths].sort((a,b)=>a.localeCompare(b,'de',{numeric:true}));editing={batch:paths,tags:{},found:{},cover:'',open:paths.length}
  $('inside').replaceChildren(el('p',paths.length+' Lieder werden gelesen …'));for(const path of paths)send('tagread',{path,plain:'1'})
 }
 function batchShow(){
@@ -1325,7 +1326,7 @@ function batchNext(){
 function batchDone(path,err){const b=batchRun;if(!b)return;if(err)log(b.now.path.split('/').pop()+': '+err,null,'bad');else b.good++;b.out.push(path);moved(b.now.path,path);batchNext()}
 function moved(old,path){if(old===path)return;for(const e of past)if(e.path===old||e.saveTo===old.slice(0,old.lastIndexOf('/')))pastMove(e,old,path);for(const v of videos)if(v.path===old){v.path=path;v.title=path.split('/').pop().replace(/\.\w+$/,'')}videoSave()}
 function sharedInside(){
- const e=sharedPick,l=$('inside');if(!l)return;editing=null
+ const e=sharedPick,l=$('inside');if(!l)return;editing=null;l.classList.remove('mitblick')
  if(sharedMany.length>1){const m=sharedMusic();if(m.length)return batchOpen(m);l.textContent=sharedMany.length+' Einträge gewählt. Darunter ist keine Musik.';return}
  if(!e){l.textContent='Eintrag anklicken zeigt den Inhalt, Doppelklick öffnet den Zielordner. Bei Musik lassen sich hier die Tags bearbeiten, mit ⌘-Klick oder ⇧-Klick auch bei mehreren Liedern zusammen.';return}
  if(!e.to&&e.files.length===1&&isMusic(e.files[0]))return editTags(e.path||e.saveTo+'/'+e.files[0])
@@ -1333,11 +1334,31 @@ function sharedInside(){
 }
 function fileList(names){
  const l=$('inside'),e=sharedPick;if(!l||!e||editing)return;const at=e.to||e.saveTo;if(!e.to)names=names.filter(n=>e.files.includes(n)).concat(names.filter(n=>!e.files.includes(n)))
- const top=el('div',null,'file');top.append(el('b',(e.to?'Entpackt in ':'Liegt in ')+at)),l.replaceChildren(top);const songs=names.filter(isMusic);if(songs.length>1){const b=el('button','Tags bearbeiten …');b.onclick=()=>{const on=[...l.querySelectorAll('.file input:checked')].map(c=>at+'/'+c.value);batchOpen(on.length?on:songs.map(n=>at+'/'+n))};b.title='Angehakte Lieder, ohne Haken alle';const sp=el('span');top.append(sp,b)}if(!names.length)l.append(el('p','Der Ordner ist leer oder wurde verschoben. Der Esel kennt nur den letzten Ort.'))
- for(const n of names){const x=el('div',null,'entry file');if(songs.length>1&&isMusic(n)){const c=el('input');c.type='checkbox';c.value=n;x.append(c)}x.append(el('span',n));x.ondblclick=()=>send('launch',{path:at+'/'+n});if(isMusic(n)){const b=el('button','Tags …');b.onclick=()=>editTags(at+'/'+n);x.append(b)}l.append(x)}
+ const top=el('div',null,'file'),liste=el('div',null,'blickliste'),seite=el('div',null,'blick'),schau=names.filter(n=>isMusic(n)||FILM.test(n));seite.id='blick';top.append(el('b',(e.to?'Entpackt in ':'Liegt in ')+at));liste.append(top);l.replaceChildren(liste);if(schau.length){l.append(seite);l.classList.add('mitblick')}else l.classList.remove('mitblick');const songs=names.filter(isMusic);if(songs.length>1){const b=el('button','Tags bearbeiten …');b.onclick=()=>{const on=[...liste.querySelectorAll('.file input:checked')].map(c=>at+'/'+c.value);batchOpen(on.length?on:songs.map(n=>at+'/'+n))};b.title='Angehakte Lieder, ohne Haken alle';const sp=el('span');top.append(sp,b)}if(!names.length)liste.append(el('p','Der Ordner ist leer oder wurde verschoben. Der Esel kennt nur den letzten Ort.'))
+ for(const n of names){const x=el('div',null,'entry file');if(songs.length>1&&isMusic(n)){const c=el('input');c.type='checkbox';c.value=n;x.append(c)}x.append(el('span',n));x.ondblclick=()=>send('launch',{path:at+'/'+n});if(isMusic(n)){const b=el('button','Tags …');b.onclick=()=>editTags(at+'/'+n);x.append(b)}if(schau.includes(n)){x.dataset.pfad=at+'/'+n;x.onmousedown=v=>{if(!/^(BUTTON|INPUT)$/.test(v.target.tagName))blickAuf(x)}}liste.append(x)}
+ const alt=[...liste.querySelectorAll('[data-pfad]')];if(alt.length)blickAuf(alt.find(x=>x.dataset.pfad===blickPfad)||alt[0])
 }
-function editTags(path){editing={path};$('inside').replaceChildren(el('p','Tags werden gelesen …'));send('tagread',{path})}
+// Ein Klick auf die Datei zeigt nur, was drinsteht. Geändert wird nichts
+let blickPfad='';const blickMerker=new Map()
+function blickAuf(x){
+ if(!x)return;for(const y of x.parentNode.querySelectorAll('.entry.sel'))y.classList.remove('sel');x.classList.add('sel');x.scrollIntoView({block:'nearest'})
+ blickPfad=x.dataset.pfad;const da=blickMerker.get(blickPfad);if(da)return blickZeigen(...da)
+ setTimeout(()=>{if(blickPfad===x.dataset.pfad&&!blickMerker.has(blickPfad))send('tagread',{path:blickPfad})},90)
+}
+function blickSchritt(d){const l=[...document.querySelectorAll('#inside [data-pfad]')],i=l.findIndex(x=>x.classList.contains('sel'));if(l.length)blickAuf(l[Math.max(0,Math.min(l.length-1,i+d))])}
+function blickZeigen(json,cover){
+ const s=$('blick');if(!s)return;let d={};try{d=JSON.parse(json)}catch{}
+ const [t,lang]=readTags(json),f=d.format||{},ton=d.streams?.find(x=>x.codec_type==='audio'),bild=d.streams?.find(x=>x.codec_type==='video'&&!x.disposition?.attached_pic),name=blickPfad.split('/').pop(),musik=isMusic(name)
+ const c=el('div',null,'cover');if(cover){const i=el('img');i.src=cover;c.append(i)}else c.append(el('span',musik?'Kein Cover':'Kein Bild'))
+ const min=lang>0?Math.floor(lang/3600)?new Date(lang*1000).toISOString().slice(11,19):Math.floor(lang/60)+':'+two(Math.floor(lang%60)):''
+ const zeilen=musik?[['Titel',t.title],['Interpret',t.artist],['Album',t.album],['Nummer',t.track],['Jahr',(t.date||'').slice(0,4)],['Richtung',t.genre]]:[['Titel',t.title],['Bild',bild?bild.width+' × '+bild.height:''],['Ton',ton?(ton.codec_name||'').toUpperCase()+(ton.channels?', '+(ton.channels>2?ton.channels-1+'.1':ton.channels===2?'Stereo':'Mono'):''):'']]
+ zeilen.push(['Länge',min],['Qualität',[name.split('.').pop().toUpperCase(),+f.bit_rate?Math.round(f.bit_rate/1000)+' kbit/s':'',size(+f.size)].filter(x=>x&&x!=='–').join(', ')])
+ const tab=el('table');for(const [k,v] of zeilen){if(!v&&!musik)continue;const z=tab.insertRow();z.append(el('th',k));const w=el('td',v||'fehlt',v?'':'fehlt');w.title=v||'';z.append(w)}
+ const re=el('div');re.append(tab);const b=el('button','Abspielen');b.onclick=()=>send('launch',{path:blickPfad});re.append(b);s.replaceChildren(c,re)
+}
+function editTags(path){blickMerker.clear();$('inside').classList.remove('mitblick');editing={path};$('inside').replaceChildren(el('p','Tags werden gelesen …'));send('tagread',{path})}
 function tagRead([path,json,cover]){
+ if(!editing){if(blickMerker.size>80)blickMerker.clear();blickMerker.set(path,[json,cover]);if(path===blickPfad)blickZeigen(json,cover);return}
  const [t,length]=readTags(json)
  if(editing?.batch){if(path in editing.tags||!editing.batch.includes(path))return;editing.tags[path]={...t,length};if(--editing.open===0)batchShow();return}
  if(!editing||editing.path!==path||!$('inside'))return
