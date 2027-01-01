@@ -537,8 +537,8 @@ async function beginJobs(){
  settings.autostart=$('autostart').checked;saveSettings()
  $('links').value='';$('unpack').value='';$('dlg').close();await collect(links,pw,settings.autostart);show(7)
 }
-async function collect(links,pw='',run=false){
- const [own,rest]=videoLinks(links);videoAdd(own,run);links=rest;if(!/(https?|ftp):\/\//i.test(links))return
+async function collect(links,pw='',run=false,still=false){
+ const [own,rest]=videoLinks(links);videoAdd(own,run,still);links=rest;if(!/(https?|ftp):\/\//i.test(links))return
  log('Links werden geprüft …')
  const q={links,autostart:run,deepDecrypt:null};if(pw)q.extractPassword=pw
  await act('Links prüfen',jd('/linkgrabberv2/addLinks',q))
@@ -685,7 +685,12 @@ document.addEventListener('keydown',e=>{
 })
 document.addEventListener('paste',e=>{
  if(/^(INPUT|TEXTAREA)$/.test(e.target?.tagName||'')||$('dlg').open||$('ask').open)return
- const t=e.clipboardData?.getData('text/plain')||'';if(/https?:\/\//i.test(t)){e.preventDefault();addLinks(t)}
+ const t=e.clipboardData?.getData('text/plain')||'';if(/https?:\/\//i.test(t)){
+  e.preventDefault();if(page!==7)return addLinks(t)
+  // Im IRC wird beim Einfügen nichts gefragt: Links sofort in die Liste
+  if(!ready&&videoLinks(t)[1].match(/(https?|ftp):\/\//i))return addLinks(t)
+  log('Links eingefügt.');collect(t,'',false,true)
+ }
 })
 
 // ---- Fragen: eigene Dialoge, Captchas und Rückfragen vom Motor
@@ -820,11 +825,12 @@ async function videoAusListe(url,list,run){
  const a=await ask({title:album?'Album':'Playlist',text:'Dieser Link gehört zu '+(album?'einem Album':'einer Playlist')+(d?.title?': „'+d.title+'“.':'.')+' Was soll der Esel holen?',choices:album?[['all','Ganzes Album'],['one','Nur dieses Lied']]:[['all','Ganze Playlist'],['one','Nur dieses Video']],pick:'all',ok:'Weiter'})
  listenFragen.delete(list);if(a)videoAdd([a.choice==='all'?all:videoClean(url)],run)
 }
-function videoAdd(urls,run){
+function videoAdd(urls,run,still){
+ if(still)urls=urls.map(u=>{const l=videoListe(u);return l?'https://www.youtube.com/playlist?list='+l:u})
  urls=urls.filter(u=>{const l=videoListe(u);if(l)videoAusListe(u,l,run);return !l})
  for(const url of [...new Set(urls.map(videoClean))]){
   if(videos.some(v=>v.url===url&&v.state!=='done'&&!v.offline)){log('Dieses Video ist schon in der Liste.');continue}
-  const v={uuid:'y'+(++videoId),stage:'grab',state:'wait',url,title:'YouTube-Video wird geprüft …',looking:true,addedDate:Date.now(),loaded:0,total:0,run,tries:0,quality:settings.ytMode==='music'?'audio':''}
+  const v={uuid:'y'+(++videoId),stage:'grab',state:'wait',url,title:'YouTube-Video wird geprüft …',looking:true,addedDate:Date.now(),loaded:0,total:0,run,still,tries:0,quality:settings.ytMode==='music'?'audio':''}
   videos.push(v);videoSave();log('YouTube-Link wird geprüft …');videoProbe(v)
  }
  merge()
@@ -865,6 +871,7 @@ async function ytInfo([id,json,err]){
  if(!d){v.offline=true;v.title='YouTube – '+v.url.replace(/^https?:\/\/(www\.)?/,'');v.comment=videoFault(err||'Keine Antwort');log('YouTube: '+v.comment,null,'bad');videoSave();return merge()}
  if(d._type==='playlist'){
   let how=settings.ytList;if(tonListe(d)||(d.entries||[]).length&&d.entries.every(nurTon))how='music'
+  if(how==='ask'&&v.still)how='same'
   if(how==='ask'){const a=await ask({title:'Playlist',text:'„'+(d.title||'Playlist')+'“ mit '+many((d.entries||[]).length,'Video','Videos')+'. Wie willst du sie laden?',choices:[['video','Als Videos'],['music','Als Musik'],['both','Beides']],pick:settings.ytMode,ok:'Weiter'});if(!a){videoDrop([v]);return}how=a.choice}
   if(how==='same')how=settings.ytMode
   const at=videos.indexOf(v);if(at<0)return
@@ -877,7 +884,7 @@ async function ytInfo([id,json,err]){
   const sets=how==='both'?['','audio']:[how==='music'?'audio':'']
   videos.splice(at,1,...sets.flatMap(quality=>list.map(e=>({uuid:'y'+(++videoId),quality:quality||(how!=='both'&&nurTon(e)?'audio':''),nr:platz.get(e),stage:v.run?'dl':'grab',state:'wait',url:'https://www.youtube.com/watch?v='+e.id,title:e.title||e.id,...(album&&{album:(d.title||'').replace(/^(album|single|ep)\s+[-–]\s+/i,''),von:all.length,von_wem:who.length===1?who[0]:''}),group:name+(sets.length>1&&quality?' (Musik)':''),duration:e.duration||0,addedDate:Date.now(),loaded:0,total:0,tries:0}))))
   if(list.length||!more.length)log((album?'Album „'+name+'“ mit '+many(list.length,'Lied','Liedern'):'Playlist „'+name+'“ mit '+many(list.length,'Video','Videos'))+' gefunden.',null,'ok')
-  if(more.length)videoAdd(more.map(e=>e.url),v.run)
+  if(more.length)videoAdd(more.map(e=>e.url),v.run,v.still)
  }else{
   v.title=d.title||v.url;v.duration=d.duration||0;v.live=!!d.is_live;if(nurTon(d))alsTon(v)
   const f=d.formats||[],b=x=>x.filesize||x.filesize_approx||(x.tbr&&v.duration?x.tbr*125*v.duration:0),snd=Math.max(0,...f.filter(x=>x.vcodec==='none'&&x.acodec!=='none').map(b)),pic=f.filter(x=>x.vcodec&&x.vcodec!=='none'&&x.height)
@@ -1445,6 +1452,6 @@ function scriptFile([name,text]){
  try{const d=JSON.parse(text);for(const x of Array.isArray(d)?d:d.scripts||[d])if(x&&typeof x.script==='string')add.push({...STARTER,...x,id:Date.now()+add.length})}catch{add=[{...STARTER,name:name.replace(/\.\w+$/,''),script:text,id:Date.now()}]}
  if(!add.length)return log(name+' enthält kein Skript.');scripts.push(...add);scriptAt=scripts.length-1;scriptSave(many(add.length,'Skript','Skripte')+' aus '+name+' geladen.')
 }
-log('deMule v0.7.7. Der Esel ist zurück!')
+log('deMule v0.7.8. Der Esel ist zurück!')
 send('load')
 
