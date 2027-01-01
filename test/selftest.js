@@ -39,7 +39,7 @@
  for(const a of await accounts())await jd('/accountsV2/removeAccounts',[a.uuid])
  setInterval(()=>{if($('ask').open){const t=$('asktitle').textContent;say('Frage:',t,$('askbody').textContent.slice(0,170));if(/Passwort/.test(t))$('ask').querySelector('.right button:last-child').click();else $('ask').querySelector('.right button').click()}},500)
  ok('Werbeblocker geladen',await until(()=>/scharf|aufgefrischt/.test(blockerText),60),blockerText)
- show(4);await wait(800);send('web',{cmd:'go',url:B+'web'});ok('Browser',await until(()=>/ergebnis/.test(current()?.title||''),25),current()?.title)
+ show(4);await wait(window.externBrowser?25000:800);send('web',{cmd:'go',url:B+'web'});ok('Browser',await until(()=>/ergebnis/.test(current()?.title||''),25),current()?.title)
  ok('Werbeskript blockiert',/script=blockiert/.test(current()?.title||''));ok('Werbefläche weg',/ad=none/.test(current()?.title||''),blockerText);ok('Popup gesperrt',web.tabs.length===1||window.externBrowser&&web.tabs.length<=2,web.tabs.length);ok('CNL im Browser',await until(()=>grabber.links.some(l=>l.name==='Click.Load.part1.rar'),25));await jd('/linkgrabberv2/clearList')
  send('web',{cmd:'go',url:B+'behaelter.dlc'});ok('DLC im Browser',await until(()=>grabber.links.length>=3,40));await jd('/linkgrabberv2/clearList');show(4);send('web',{cmd:'go',url:'https://easylist.to/'});await wait(4000);say('BILD browser');await wait(2500)
  // Skripte einschalten: Zusatz holen, leise neu starten

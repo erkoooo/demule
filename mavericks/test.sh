@@ -10,7 +10,9 @@ python3 test/server.py > out/server.log 2>&1 & SRV=$!
 JS=$(NODE_PATH=alt/node_modules node -e 'process.stdout.write(require("esbuild").transformSync(require("fs").readFileSync("test/selftest.js","utf8"),{target:"chrome66",charset:"utf8"}).code)')
 # Das Fenster von Electron 3 stürzt auf neuen Macs ab (gemacht ist es für 10.9). Ist es wirklich nur das neue macOS?
 "$A/Contents/MacOS/deMule" > out/probe.log 2>&1 & B=$!; sleep 9; kill -9 $B; sleep 8
-for c in $(ls -t "$HOME/Library/Logs/DiagnosticReports"/*.ips 2>/dev/null | head -1); do python3 - "$c" <<"P"
+ls -t "$HOME/Library/Logs/DiagnosticReports" | head -8
+mkdir -p alt/e3; ditto -xk alt/electron.zip alt/e3; DEMULE_RES="$R" alt/e3/Electron.app/Contents/MacOS/Electron "$R/app" > out/probe3.log 2>&1 & B=$!; sleep 8; kill -9 $B; echo "Unverändertes Electron 3: $(head -5 out/probe3.log | cut -c1-200 | tr '\n' '~')"
+for c in $(ls -t "$HOME/Library/Logs/DiagnosticReports"/*.ips 2>/dev/null | grep -iE 'demule|electron' | head -1); do python3 - "$c" <<"P"
 import json,sys
 t=open(sys.argv[1]).read().split('\n',1);d=json.loads(t[1]);print('Absturz',d.get('procName'),d.get('exception'),d.get('termination'),d.get('asi'))
 th=d['threads'][d.get('faultingThread',0)]
