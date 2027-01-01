@@ -2,7 +2,7 @@
 // hier trägt ein altes Electron das Fenster, weil das WebKit von 10.9 zu alt ist.
 const {app,BrowserWindow,ipcMain,dialog,shell,clipboard,Menu,powerSaveBlocker}=require('electron')
 const fs=require('fs'),path=require('path'),os=require('os'),http=require('http'),https=require('https'),crypto=require('crypto')
-const {spawn}=require('child_process'),{URL}=require('url')
+const {spawn,execFile}=require('child_process'),{URL}=require('url')
 const HOME=os.homedir(),BASE=process.env.DEMULE_BASE||path.join(HOME,process.platform==='darwin'?'Library/Application Support/demule':'.demule')
 const RES=process.env.DEMULE_RES||process.resourcesPath,wait=ms=>new Promise(r=>setTimeout(r,ms))
 const exists=p=>typeof p==='string'&&p[0]==='/'&&fs.existsSync(p)
@@ -232,7 +232,7 @@ const youtube={
   else if(d.cmd==='load'&&web&&(d.dir||'')[0]==='/'){
    try{mkdirs(d.dir)}catch(e){return js('ytDone',[id,'',0,e.message,''])}
    let file='',info='',last=0
-   this.run(id,[...(d.args||'').split('\n').filter(Boolean),'--newline','--progress','--no-playlist','--no-warnings','-N','4','--no-mtime','--progress-template','download:DM|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s','--progress-template','postprocess:DP|%(info.postprocessor)s','--print','after_move:DF|%(filepath)s','--print','after_move:DI|%(.{title,track,artist,artists,album,release_year,channel,uploader,duration,thumbnail})j','-o',d.dir.replace(/%/g,'%%')+'/'+(d.nr||'')+'%(title).180B.%(ext)s','--',url],l=>{
+   this.run(id,[...(d.args||'').split('\n').filter(Boolean),'--newline','--progress','--no-playlist','--no-warnings','-N',/^--limit-rate$/m.test(d.args||'')?'1':'4','--no-mtime','--progress-template','download:DM|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s','--progress-template','postprocess:DP|%(info.postprocessor)s','--print','after_move:DF|%(filepath)s','--print','after_move:DI|%(.{title,track,artist,artists,album,release_year,channel,uploader,duration,thumbnail})j','-o',d.dir.replace(/%/g,'%%')+'/'+(d.nr||'')+'%(title).180B.%(ext)s','--',url],l=>{
     if(l.startsWith('DF|'))file=l.slice(3);else if(l.startsWith('DI|'))info=l.slice(3)
     else if(l.startsWith('DM|')){if(Date.now()-last>400){last=Date.now();js('ytProgress',[id,l])}}else if(l.startsWith('DP|'))js('ytProgress',[id,l])
    },(code,e)=>{let n=0;try{n=fs.statSync(file).size}catch(x){}js('ytDone',[id,code===0?file:'',n,code===0?'':this.reason(e),info])})
@@ -292,7 +292,14 @@ const view={on:false,process:null,alive:false,
   const over=e=>{if(this.process!==p)return;this.process=null;if(closing)return;if(this.alive)finish();else this.fail(e&&e.message||'beendet')}
   p.on('exit',()=>over());p.on('error',over);this.timer=setTimeout(()=>{if(!this.alive&&!closing)this.fail('keine Antwort')},45000)
  },
- ready(){if(this.alive)return;this.alive=true;clearTimeout(this.timer);if(splash)splash.destroy();splash=null;if(app.dock)app.dock.hide();order('ui',{fn:'vorn'})},
+ ready(){if(this.alive)return;this.alive=true;clearTimeout(this.timer);if(splash)splash.destroy();splash=null;if(app.dock)app.dock.hide();order('ui',{fn:'vorn'});setTimeout(()=>this.dock(),15000)},
+ // Chromium legt für das Fenster ein zweites Dock-Symbol an. Es gehört zu einer kleinen Hilfs-App, die kein Symbol braucht (gilt ab dem nächsten Start)
+ dock(){
+  for(const d of ['Chromium Apps.localized','Chrome Apps.localized']){
+   const a=path.join(HOME,'Applications',d,'deMule.app'),f=path.join(a,'Contents/Info');if(!fs.existsSync(f+'.plist'))continue
+   execFile('/usr/bin/defaults',['read',f,'LSUIElement'],(e,t)=>{if(!e&&/^1/.test(t))return;execFile('/usr/bin/defaults',['write',f,'LSUIElement','-bool','true'],e=>{if(e)return;execFile('/bin/chmod',['644',f+'.plist'],()=>execFile('/usr/bin/codesign',['-f','-s','-',a],()=>execFile('/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister',['-f',a],()=>0)))})})
+  }
+ },
  // Notfall: dann wenigstens die Oberfläche im alten Fenster zeigen
  fail(why){if(!this.on)return;this.on=false;this.note=why;lines.ui=[];clearTimeout(this.timer);const p=this.process;this.process=null;if(p)p.kill();if(app.dock)app.dock.show();show()}
 }
@@ -321,6 +328,16 @@ const actions={
   js('unpackedTo',[d.id||'',dirs.length===1&&fresh.length===1?path.join(d.path,dirs[0]):d.path,fresh.sort()])
  },
  check(d){js('checked',(d.paths||'').split('\n').filter(exists))},
+ platz(d){
+  const l=(d.paths||'').split('\n'),da=l.map(p=>{while(p&&p!=='/'&&!exists(p))p=path.dirname(p);return p||'/'})
+  Promise.all(da.map(p=>new Promise(ok=>execFile('/bin/df',['-kP',p],(e,t)=>{const m=String(t||'').trim().split('\n').pop().match(/\s(\d+)\s+\d+\s+(-?\d+)\s+\d+%\s+(.+)$/);ok(!e&&m?{frei:Math.max(0,+m[2])*1024,platte:m[3]}:null)})))).then(x=>js('platzIst',x))
+ },
+ melde(d){const {Notification}=require('electron');if(!Notification||!Notification.isSupported())return;const n=new Notification({title:d.title||'deMule',body:d.text||'',silent:false});n.on('click',()=>actions.front());n.show();actions.letzte=n},
+ energie(d){
+  if(process.env.DEMULE_STILL)return say('Test: '+d.was)
+  if(d.was==='schlaf')execFile('/usr/bin/pmset',['sleepnow'],e=>{if(e)say('Schlafen legen hat nicht geklappt: '+e.message)})
+  if(d.was==='aus')execFile('/usr/bin/osascript',['-e','tell application "System Events" to shut down'],e=>{if(e)say('Ausschalten hat nicht geklappt: '+e.message)})
+ },
  async import(){for(const f of await open({properties:['openFile','multiSelections'],filters:[{name:'Skripte',extensions:['json','js','txt']}]}))js('scriptFile',[path.basename(f),text(f)||''])},
  export(d){dialog.showSaveDialog(...owner(),{defaultPath:d.name||'deMule.txt'},f=>{if(!f)return;try{put(f,d.text||'');say('Gespeichert: '+path.basename(f))}catch(e){say('Speichern hat nicht geklappt: '+e.message)}})},
  launch(d){
@@ -351,8 +368,10 @@ async function quit(){
  finish()
 }
 async function finish(){
- if(closing)return;closing=true;if(win)win.hide();if(splash)splash.destroy();youtube.stopAll();for(const p of [view.process,browser.process,youtube.login,youtube.quiet])if(p)p.kill()
- clearInterval(clipTimer);await motor.stop();app.exit(0)
+ if(closing)return;closing=true;if(win)win.hide();if(splash)splash.destroy();youtube.stopAll()
+ const offen=[view.process,browser.process,youtube.login,youtube.quiet].filter(Boolean);if(view.on&&view.process){order('ui',{fn:'zumachen'});await wait(500)}
+ for(const p of offen)p.kill()
+ clearInterval(clipTimer);await motor.stop();for(const p of offen)if(p.exitCode===null&&p.signalCode===null)p.kill('SIGKILL');app.exit(0)
 }
 function show(){
  win=new BrowserWindow({width:1024,height:738,minWidth:856,minHeight:440,frame:false,show:false,title:'deMule',backgroundColor:'#ece9d8',webPreferences:{nodeIntegration:false,contextIsolation:false,preload:path.join(__dirname,'preload.js'),backgroundThrottling:false}})

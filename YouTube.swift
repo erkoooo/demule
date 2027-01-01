@@ -279,7 +279,7 @@ import UniformTypeIdentifiers
  try? fm.createDirectory(atPath:dir,withIntermediateDirectories:true)
  var file="",info="",last=Date.distantPast
  let args=(d["args"] ?? "").components(separatedBy:"\n").filter{!$0.isEmpty}
- run(id,args+["--newline","--progress","--no-playlist","--no-warnings","-N","4","--no-mtime","--progress-template","download:DM|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s","--progress-template","postprocess:DP|%(info.postprocessor)s","--print","after_move:DF|%(filepath)s","--print","after_move:DI|%(.{title,track,artist,artists,album,release_year,channel,uploader,duration,thumbnail})j","-o",dir.replacingOccurrences(of:"%",with:"%%")+"/"+(d["nr"] ?? "")+"%(title).180B.%(ext)s","--",url],line:{ [self] l in
+ run(id,args+["--newline","--progress","--no-playlist","--no-warnings","-N",args.contains("--limit-rate") ? "1":"4","--no-mtime","--progress-template","download:DM|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s","--progress-template","postprocess:DP|%(info.postprocessor)s","--print","after_move:DF|%(filepath)s","--print","after_move:DI|%(.{title,track,artist,artists,album,release_year,channel,uploader,duration,thumbnail})j","-o",dir.replacingOccurrences(of:"%",with:"%%")+"/"+(d["nr"] ?? "")+"%(title).180B.%(ext)s","--",url],line:{ [self] l in
  if l.hasPrefix("DF|"){file=String(l.dropFirst(3))}
  else if l.hasPrefix("DI|"){info=String(l.dropFirst(3))}
  else if l.hasPrefix("DM|"){if Date().timeIntervalSince(last)>0.4{last=Date();tell("ytProgress",[id,l])}}

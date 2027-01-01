@@ -16,7 +16,7 @@ Router-Reconnect und Fernsteuerung in der Oberfläche (unter „Alle Einstellung
 
 ## Neue Ideen
 
-### Beschlossen am 1.1.2027 (noch nicht gebaut)
+### Beschlossen am 1.1.2027 (gebaut in 0.8.0, außer 5 und 6)
 1. **Fertig-Meldung**: immer an, sobald ein Paket geladen und entpackt ist. Mit witzigem Esel-Satz, abwechselnd.
 2. **Platz prüfen**: vor dem Start. Nur melden, wenn der Platz nicht reicht, sonst still bleiben.
 3. **Schon geladen**: bei doppelten Links sagt der Esel, wann das schon mal geladen wurde.

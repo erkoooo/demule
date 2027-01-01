@@ -27,8 +27,23 @@
  ok('Auswahl pausiert, Rest läuft',await until(()=>{const a=downloads.links.find(l=>l.uuid===one.uuid);return !a.running&&!a.enabled&&!a.finished&&downloads.links.some(l=>l.running)},25),downloads.links.map(l=>[l.name,!!l.running,!!l.enabled,l.bytesLoaded]))
  downloads.reveal('l'+one.uuid);await start();ok('Auswahl fortgesetzt',await until(()=>{const a=downloads.links.find(l=>l.uuid===one.uuid);return a.running||a.finished||a.bytesLoaded>one.bytesLoaded+1e6},60),downloads.links.map(l=>[l.name,!!l.running,!!l.enabled,l.bytesLoaded,l.status]))
  downloads.select([]);stop();ok('Stopp',await until(()=>!downloads.links.some(l=>l.running),15),dlState)
+ // Rückgängig: kommt mit allem zurück, was schon geladen war
+ {const x=downloads.links.find(l=>!l.finished&&l.bytesLoaded>0&&/^Mein/.test(l.name)),da=()=>downloads.links.find(l=>l.uuid===x.uuid);downloads.reveal('l'+x.uuid);removeDownloads();await until(()=>$('ask').open,5);$('ask').querySelector('.right button').click()
+  ok('entfernt, versteckt',await until(()=>!da()&&versteckt.size===1,10));await wait(2500);ok('bleibt weg',!da());await rueckgaengig();ok('zurückgeholt',await until(()=>da()?.enabled&&da().bytesLoaded>=x.bytesLoaded,10),[x.bytesLoaded,da()?.bytesLoaded])
+  const p=downloads.packages.find(p=>p.uuid===x.packageUUID);downloads.select([downloads.rows.get('p'+p.uuid)]);await jd('/downloadsV2/renamePackage',p.uuid,'Neu');merke('Umbenennen',()=>jd('/downloadsV2/renamePackage',p.uuid,p.name));await until(()=>downloads.packages.some(q=>q.name==='Neu'),8);await rueckgaengig();ok('Name zurück',await until(()=>downloads.packages.some(q=>q.uuid===p.uuid&&q.name===p.name),8))}
+ // Bremse
+ downloads.select([]);settings.bremsTempo=200;toggleRun();await until(()=>downloads.links.some(l=>l.running),20);await wait(1500);const schnell=speed;toggleRun()
+ ok('Bremse an',await until(async()=>settings.bremse?.alt&&await jd('/config/get',GENERAL,null,'DownloadSpeedLimitEnabled')===true,8));await wait(6000);ok('gebremst',speed>0&&speed<200*1024*1.6,[rate(schnell),rate(speed),$('speed').textContent])
+ toggleRun();ok('2. Klick hält an',await until(()=>!downloads.links.some(l=>l.running)&&!['RUNNING','PAUSE'].includes(dlState),20),dlState);await wait(1500)
+ toggleRun();ok('3. Klick lädt normal',await until(()=>!settings.bremse&&downloads.links.some(l=>l.running)||downloads.links.every(l=>l.finished),20));ok('Limit wieder wie vorher',await until(async()=>await jd('/config/get',GENERAL,null,'DownloadSpeedLimitEnabled')===false,8))
+ stop();await until(()=>!downloads.links.some(l=>l.running),15)
+ // Platz
+ {const f=new Promise(r=>{platzFragen.push(r);send('platz',{paths:folder+'/gibt/es/nicht\n/'})});const x=await Promise.race([f,wait(8000)]);ok('freier Platz',x?.[0]?.frei>1e6&&x[1]?.platte==='/',x)
+  const v={uuid:'yplatz',stage:'dl',state:'run',url:'x',title:'Riese',dir:folder,total:9e14,loaded:0,quality:''};videos.push(v);await platzPruefen();ok('Platz-Meldung',/Stall ist zu klein/.test($('esel')?.textContent||''),$('esel')?.textContent);videos.splice(videos.indexOf(v),1);show(3);await wait(500);say('BILD platz');await wait(2500)}
+ // Suche
+ $('count').click();$('suche').value='anderer';filterRows();ok('Suche',downloads.order.length===1&&/Anderer/.test(downloads.order[0].data.name),downloads.order.length);await wait(400);say('BILD suche');await wait(2000);sucheAuf(false);ok('Suche zu',downloads.order.length>1)
  const gone=downloads.links.find(l=>l.name==='Noch.Einer.mkv');downloads.reveal('l'+gone.uuid);removeDownloads();await until(()=>$('ask').open,5);$('ask').querySelector('.right button').click();ok('entfernt',await until(()=>downloads.links.length===3,10))
- cat='Downloads';show(9);ok('Einstellungen',await until(()=>document.querySelectorAll('#page .opt').length===8,15),document.querySelectorAll('#page .opt').length)
+ cat='Downloads';show(9);ok('Einstellungen',await until(()=>document.querySelectorAll('#page .opt').length===9,15),document.querySelectorAll('#page .opt').length)
  const n=[...document.querySelectorAll('#page .opt')].find(o=>o.textContent.startsWith('Gleichzeitige Downloads')).querySelector('input');n.value=5;n.onchange();ok('gespeichert',await until(async()=>await jd('/config/get',GENERAL,null,'MaxSimultaneDownloads')===5,8))
  cat='Entpacken';show(9);await until(()=>document.querySelectorAll('#page .opt').length===10,10);say('BILD entpacken');await wait(2500)
  const pw=[...document.querySelectorAll('#page .opt')].find(o=>o.textContent.startsWith('Passwortliste')).querySelector('textarea');pw.value='eins\nzwei';pw.onchange();ok('Passwortliste',await until(async()=>JSON.stringify(await jd('/config/get',UNPACK,UNPACKCFG,'PasswordList'))==='["eins","zwei"]',8),await jd('/config/get',UNPACK,UNPACKCFG,'PasswordList'))
@@ -55,6 +70,10 @@
  setTimeout(async()=>say('Dialoge',await jd('/dialogs/list'),$('ask').open,$('asktitle').textContent,await jd('/extraction/getQueue')),9000)
  ok('entpackt, Ordner gemerkt',await until(()=>past.some(e=>e.to),60),past.map(e=>[e.name,e.to,e.inner]));await wait(9000);say('Dialoge danach',await jd('/dialogs/list'),$('ask').open);show(5);sharedPick=past.find(e=>e.to);sharedFill();await wait(600);say('BILD shared');await wait(2500)
  await collect(B+'Echtes.RAR.Probe.rar');await until(()=>grabber.links.length===1,25);grabber.select([]);await confirmLinks(true);ok('RAR entpackt',await until(()=>past.some(e=>/Echtes/.test(e.name)&&e.to),60),past.map(e=>[e.name,e.to,e.inner]))
+ ok('Fertig-Meldung',await until(()=>/Echtes/.test($('esel')?.textContent||''),8),$('esel')?.textContent);show(3);await wait(400);say('BILD fertig');await wait(2500)
+ await endgueltig();await collect(B+'Echtes.RAR.Probe.rar');ok('Schon geladen',await until(()=>/hattest du schon/.test($('esel')?.textContent||''),25),$('esel')?.textContent);await jd('/linkgrabberv2/clearList')
+ danachSetzen('schlaf');danachScharf=true;ok('Nach dem letzten Download',await until(()=>$('ask').open&&$('asktitle').textContent==='Alles geladen',40),[dlState,downloads.links.map(l=>[l.name,kind(l)])]);if($('ask').open)[...$('ask').querySelectorAll('.right button')].pop().click();await wait(500);ok('Schlafen abgebrochen',danach==='')
+ danach=''
  // Musik-Tags mit echten Liedern
  if(typeof PROBE==='object'&&PROBE?.title)say('DEIN LINK',PROBE.title,'/',PROBE.author_name);
  for(const [title,channel,duration,album] of [...(typeof PROBE==='object'&&PROBE?.title?[[PROBE.title,PROBE.author_name,0]]:[]),['Şımarık','Tarkan - Topic',236,'Ölürüm Sana'],['Du hast','Rammstein - Topic',234,'Sehnsucht'],['Blinding Lights','The Weeknd - Topic',200,'After Hours'],['Firuze','Sezen Aksu - Topic',330,'Firuze'],['Take on Me','a-ha - Topic',225,'Hunting High and Low'],['Nilüfer','Müslüm Gürses - Topic',290],['Roller','Apache 207 - Topic',158],['Bohemian Rhapsody','Queen - Topic',355,'A Night at the Opera'],['Urlaub Strandlied Nummer Acht','Peter Lustighausen - Topic',733]]){

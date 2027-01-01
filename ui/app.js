@@ -7,7 +7,7 @@ $('titlebar').onmousedown=e=>{if(e.target.tagName==='BUTTON')return;if(e.detail=
 // ---- Leiste und Seiten
 const labels=['Disconnect','Kad','Servers','Transfers','Search','Shared Files','Messages','IRC','Statistics','Options','Tools','Help']
 const tips=['Alle Downloads anhalten oder weiterlaufen lassen','Motor und Verbindung','Konten für Deepbrid, LinkSnappy und alle Hoster','Alle Downloads','Kleiner Browser mit Werbeblocker','Geladene Dateien und entpackte Ordner','Alles, was der Esel zu melden hat','Linksammler: neue Links prüfen und starten','Live-Statistik','Alle Einstellungen','Updates und Werkzeuge','Hilfe']
-const settings={clipboard:false,autostart:false,home:'https://duckduckgo.com/',cols:{},dirs:[],blocker:true,split:0,sort:{},youtube:false,ytStamp:0,ytQuality:'best',ytParallel:3,ytFolder:'',dirMusic:'',dirVideo:'',dirArchive:'',ytMode:'video',ytList:'ask',ytAudio:'mp3',ytTags:true,ytNumber:true,ytSubs:false,ytLang:'de,en',ytCover:true,lastUpdate:0}
+const settings={clipboard:false,autostart:false,home:'https://duckduckgo.com/',cols:{},dirs:[],blocker:true,split:0,sort:{},youtube:false,ytStamp:0,ytQuality:'best',ytParallel:3,ytFolder:'',dirMusic:'',dirVideo:'',dirArchive:'',ytMode:'video',ytList:'ask',ytAudio:'mp3',ytTags:true,ytNumber:true,ytSubs:false,ytLang:'de,en',ytCover:true,lastUpdate:0,bremse:null,bremsTempo:500,weg:[]}
 const stats={since:0,starts:0,total:0,files:0,packs:0,bad:0,unpacked:0,popups:0,peak:0,seconds:0,hours:{},days:{},hosts:{}}
 const videos=[],QUALITY=[['best','Beste Qualität'],['2160','4K (2160p)'],['1440','1440p'],['1080','1080p'],['720','720p'],['480','480p'],['audio','Musik (nur Ton)']]
 let page=3,historyData=[],motor={state:'start',text:'Der Motor startet …',version:''},ready=false,dlState='IDLE',speed=0,folder=''
@@ -42,6 +42,8 @@ function show(i){
   const state=text(updateText());p.lastChild.id='updtext'
   button('Nach Updates suchen',()=>checkUpdate(true))
   button('DLC öffnen …',()=>send('container'));button('Motor neu starten',()=>send('motor'))
+  const f=el('fieldset'),x=el('select');f.append(el('legend','Nach dem letzten Download'));for(const [v,t] of [['','Nichts tun'],['schlaf','Mac schlafen legen'],['aus','Mac ausschalten']]){const o=el('option',t);o.value=v;x.append(o)};x.value=danach;x.onchange=()=>danachSetzen(x.value)
+  f.append(optionRow('Wenn alles geladen und entpackt ist',x,'Gilt für dieses eine Mal. Vorher zählt der Esel eine Minute herunter, da kannst du noch abbrechen.'));p.append(f)
   text('Archive werden nach dem Download automatisch entpackt. Passwörter und alles Weitere dazu unter Options.')
  }
  if(i===11){for(let n=0;n<labels.length;n++)text(labels[n]+'    —    '+tips[n]);text('Links einfügen, auf Click’n’Load klicken oder DLC-Dateien ins Fenster ziehen. YouTube-Links gehen genauso. Klick auf eine Spalte sortiert, der Balken über Messages lässt sich verschieben. Alles landet im Linksammler (IRC) und startet von dort. Mehrere Einträge mit ⌘-Klick, ⇧-Klick oder ⌘A auswählen, Rechtsklick öffnet das Menü. Start, Pause und Stopp gelten für die Auswahl, ohne Auswahl für alle.')}
@@ -181,6 +183,7 @@ async function connected(){
   motor.version=String(await jd('/jd/getCoreRevision'))
   folder=await jd('/config/get',GENERAL,null,'DefaultDownloadFolder')||'';$('folder').textContent=folder.split('/').slice(-2).join(' / ')
   const list=await accounts();for(const a of list)if(a.errorString)log('Konto '+a.hostname+': '+a.errorString);else log('Konto '+a.hostname+' ist bereit.')
+  restZeigen()
   if(!list.length)log('Noch kein Konto. Unter Servers Deepbrid oder LinkSnappy eintragen.')
  }catch(e){log('Verbindung zum Motor: '+e.message)}
  if(page===1||page===2)show(page)
@@ -406,7 +409,19 @@ $('bottom').onmousedown=e=>{
 }
 $('bottom').ondblclick=e=>{if(!e.target.closest('button')){settings.split=0;applySplit();saveSettings()}}
 const filters={Alle:null,Aktiv:l=>kind(l)==='run',Wartend:l=>['wait','pause'].includes(kind(l)),Fertig:l=>kind(l)==='done',Fehler:l=>kind(l)==='error'}
-function filterRows(){const f=filters[$('filter').value];downloads.filtering=!!f;downloads.filter=f||(()=>true);downloads.paint()}
+function filterRows(){
+ const f=filters[$('filter').value],w=plainWords($('suche').value)
+ const passt=n=>{const t=plainWords(n).join(' ');return w.every(x=>t.includes(x))}
+ downloads.filtering=!!f||w.length>0
+ downloads.filter=!w.length?f||(()=>true):l=>(!f||f(l))&&(passt(l.name)||passt(downloads.packages.find(p=>p.uuid===l.packageUUID)?.name||''))
+ downloads.paint()
+}
+// Die Suche bleibt versteckt, bis man auf „Downloads“ klickt
+function sucheAuf(auf){const q=$('suche');q.hidden=!auf;if(auf){q.focus();q.select()}else{q.value='';filterRows()}}
+$('count').onclick=()=>sucheAuf($('suche').hidden)
+$('suche').oninput=filterRows
+$('suche').onkeydown=e=>{if(e.key==='Escape')sucheAuf(false)}
+$('suche').onblur=()=>{if(!$('suche').value.trim())sucheAuf(false)}
 
 // ---- Regelmäßig nachsehen
 const LINKQ={bytesLoaded:true,bytesTotal:true,speed:true,eta:true,status:true,running:true,finished:true,enabled:true,priority:true,host:true,url:true,addedDate:true,finishedDate:true,extractionStatus:true,comment:true,maxResults:-1,startAt:0}
@@ -425,7 +440,7 @@ async function poll(){
  try{
   const [dl,dp,gl,gp,state,bps]=await Promise.all([jd('/downloadsV2/queryLinks',LINKQ),jd('/downloadsV2/queryPackages',PACKQ),jd('/linkgrabberv2/queryLinks',GLINKQ),jd('/linkgrabberv2/queryPackages',GPACKQ),jd('/downloadcontroller/getCurrentState'),jd('/downloadcontroller/getSpeedInBps')])
   if(state!==dlState){if(before)log({RUNNING:'Downloads laufen. Der Esel legt los.',PAUSE:'Pause: Der Esel trabt nur noch.',IDLE:'Warteschlange steht.',STOPPED_STATE:'Downloads angehalten.'}[state]||'');dlState=state}
-  speed=bps||0;raw={dl:dl||[],dp:dp||[],gl:gl||[],gp:gp||[]};merge()
+  speed=bps||0;raw=ohneWeg({dl:dl||[],dp:dp||[],gl:gl||[],gp:gp||[]});merge();altesWeg()
  }catch(e){}finally{polling=false}
 }
 const failed=new Map()
@@ -438,23 +453,23 @@ function tell(list){
    if(b.b>a.b)count(l.host,b.b-a.b)
    if(a.k===b.k&&a.s===b.s)continue
    if(b.k==='done'&&a.k!=='done'){ready++;stats.files++;log('Fertig geladen ('+size(l.bytesTotal)+')',l,'ok');if(b.s&&b.s!=='Fertiggestellt'&&!/%/.test(b.s))log(b.s,l)}
-   else if(b.k==='run'&&a.k!=='run'){const n=failed.get(l.uuid)||0;log(n?'Neuer Versuch, Nummer '+(n+1):l.bytesLoaded>0?'Lädt weiter ab '+size(l.bytesLoaded):'Startet bei '+l.host,l);joke('start')}
+   else if(b.k==='run'&&a.k!=='run'){const n=failed.get(l.uuid)||0;log(n?'Neuer Versuch, Nummer '+(n+1):l.bytesLoaded>0?'Lädt weiter ab '+size(l.bytesLoaded):'Startet bei '+l.host,l);joke('start');platzBald()}
    else if(b.k==='error'&&(a.k!=='error'||a.s!==b.s)&&!/\d+\s*(s|m|h|%)\b/.test(b.s)){
     failed.set(l.uuid,(failed.get(l.uuid)||0)+1);stats.bad++;log(b.s,l,'bad');const w=why(b.s);if(w)log('→ '+w,null,'');joke('bad')
    }
    else if(b.s&&b.s!==a.s&&!/^Download$|%|\d+\s*(s|m|h)\b/.test(b.s)){log(b.s,l);if(/falsch|fehl|benötigt/i.test(b.s)&&why(b.s))log('→ '+why(b.s))}
    else if(b.k==='pause')log('Pausiert bei '+Math.floor(done(l))+' %',l)
   }
-  if(ready&&![...now.values()].some(x=>x.k==='run'||x.k==='wait')){const bad=[...now.values()].filter(x=>x.k==='error').length;log('Alles geladen'+(bad?', '+many(bad,'Datei hat','Dateien haben')+' einen Fehler.':'. Der Esel macht Pause.'),null,bad?'bad':'ok')}
+  if(ready&&![...now.values()].some(x=>x.k==='run'||x.k==='wait')){const bad=[...now.values()].filter(x=>x.k==='error').length;log('Alles geladen'+(bad?', '+many(bad,'Datei hat','Dateien haben')+' einen Fehler.':'. Der Esel macht Pause.'),null,bad?'bad':'ok');if(settings.bremse)bremseLos()}
  }
  before=now
 }
-let fresh=0,freshTimer=0
+let fresh=0,freshTimer=0,neue=[]
 function tellGrab(list){
  const now=new Map(list.map(l=>[l.uuid,l.availability]))
  if(beforeGrab){
-  const add=list.filter(l=>!beforeGrab.has(l.uuid)).length
-  if(add){fresh+=add;clearTimeout(freshTimer);freshTimer=setTimeout(()=>{log(many(fresh,'neuer Link','neue Links')+' im Linksammler.');joke('add');fresh=0},1500);if(page===3&&!$('dlg').open)show(7)}
+  const dazu=list.filter(l=>!beforeGrab.has(l.uuid)),add=dazu.length;neue.push(...dazu)
+  if(add){fresh+=add;clearTimeout(freshTimer);freshTimer=setTimeout(()=>{log(many(fresh,'neuer Link','neue Links')+' im Linksammler.');joke('add');fresh=0;schonDa(neue);neue=[]},1500);if(page===3&&!$('dlg').open)show(7)}
   for(const l of list)if(l.availability==='OFFLINE'&&beforeGrab.get(l.uuid)!=='OFFLINE')log('Offline, die Datei gibt es nicht mehr.',l)
  }
  beforeGrab=now
@@ -465,11 +480,11 @@ function counts(){
  const g=grabber.links,off=g.filter(l=>l.availability==='OFFLINE').length
  $('grabcount').textContent='Linksammler ('+g.length+')';$('grabinfo').textContent=g.length?many(grabber.packages.length,'Paket','Pakete')+'  ·  '+size(g.reduce((n,l)=>n+(l.bytesTotal>0?l.bytesTotal:0),0))+(off?'  ·  '+off+' offline':''):'Links einfügen, Click’n’Load benutzen oder eine DLC-Datei hierher ziehen.'
  if(run!==busy){busy=run;send('busy',{n:String(run)})}
- const all=speed+videos.reduce((n,v)=>n+(v.state==='run'?v.speed||0:0),0);$('speed').textContent='↓ '+(all>0?rate(all):'0 KB/s')
+ const all=speed+videos.reduce((n,v)=>n+(v.state==='run'?v.speed||0:0),0);$('speed').textContent=(settings.bremse?'Bremse  ':'')+'↓ '+(all>0?rate(all):'0 KB/s')
 }
 function tick(){
  live();historyData.push([(speed+videos.reduce((n,v)=>n+(v.state==='run'?v.speed||0:0),0))/1024,downloads.links.filter(l=>l.running).length,downloads.links.filter(l=>l.finished).length]);if(historyData.length>120)historyData.shift();draw();syncWeb()
- poll();if(++ticks%2===0||page===4)questions();if(ticks%600===0)checkUpdate(false);if(ticks%3600===0)youtubeFresh();if(ticks%2400===0&&!busy)joke('idle',true);if(ticks%15===0&&page===2&&!$('ask').open&&!/^(INPUT|SELECT)$/.test(document.activeElement?.tagName||''))show(2)
+ poll();if(++ticks%2===0||page===4)questions();if(ticks%600===0)checkUpdate(false);if(ticks%3600===0)youtubeFresh();if(ticks%300===0)restZeigen();danachSehen();if(ticks%5===0)wegAlt();if(ticks%2400===0&&!busy)joke('idle',true);if(ticks%15===0&&page===2&&!$('ask').open&&!/^(INPUT|SELECT)$/.test(document.activeElement?.tagName||''))show(2)
 }
 setInterval(tick,1000)
 
@@ -477,7 +492,10 @@ setInterval(tick,1000)
 async function goAll(){for(const v of videos)if(v.stage==='dl'&&['pause','error'].includes(v.state))v.state='wait';videoPump();if(ready)await act('Start',jd('/downloadcontroller/start'))}
 function videosBusy(){return videos.some(v=>v.stage==='dl'&&['run','wait'].includes(v.state))}
 function toggleRun(){
- if(dlState==='RUNNING'||dlState==='PAUSE'||videosBusy()){videoHold(videos.filter(v=>v.stage==='dl'));if(ready)act('Anhalten',jd('/downloadcontroller/stop'))}
+ const laeuft=dlState==='RUNNING'||dlState==='PAUSE'||videosBusy()
+ if(laeuft&&!settings.bremse)return bremsen()
+ if(!laeuft&&settings.bremse){bremseLos();log('Bremse gelöst. Der Esel rennt wieder mit voller Kraft.',null,'ok')}
+ if(laeuft){log('Angehalten. Der nächste Klick auf „Disconnect“ lädt wieder normal.');videoHold(videos.filter(v=>v.stage==='dl'));if(ready)act('Anhalten',jd('/downloadcontroller/stop'))}
  else if(ready||videos.length)goAll();else log('Der Motor ist noch nicht bereit.')
 }
 async function start(){
@@ -508,25 +526,27 @@ async function removeDownloads(){
  const [l,p]=downloads.ids(),own=downloads.videos(),items=downloads.items();if(!items.length)return
  const how=await ask({title:'Abbrechen',text:many(items.length,'Datei','Dateien')+' aus der Liste entfernen?',choices:[['list','Nur aus der Liste'],['files','Auch die Dateien in den Papierkorb']],ok:'Entfernen',cancel:'Zurück'})
  if(!how)return
- videoDrop(own,how.choice==='files')
- if(l.length||p.length){
-  if(how.choice==='files')await act('Entfernen',jd('/downloadsV2/cleanup',l,p,'DELETE_ALL','REMOVE_LINKS_AND_RECYCLE_FILES','SELECTED'))
-  else await act('Entfernen',jd('/downloadsV2/removeLinks',l,p))
+ const weg=how.choice==='files'
+ if(weg){
+  videoDrop(own,true);if(l.length||p.length)await act('Entfernen',jd('/downloadsV2/cleanup',l,p,'DELETE_ALL','REMOVE_LINKS_AND_RECYCLE_FILES','SELECTED'))
+  return log(many(items.length,'Datei','Dateien')+' entfernt und in den Papierkorb gelegt.')
  }
- log(many(items.length,'Datei','Dateien')+' entfernt.')
+ await wegraeumen('dl',items,own);log(many(items.length,'Datei','Dateien')+' entfernt. ⌘Z holt sie zurück.')
 }
-async function clearDone(){const n=downloads.links.filter(l=>l.finished).length;if(!n)return log('Nichts Fertiges in der Liste.');videoDrop(videos.filter(v=>v.state==='done'));if(raw.dl.some(l=>l.finished))await act('Aufräumen',jd('/downloadsV2/cleanup',[],[],'DELETE_FINISHED','REMOVE_LINKS_ONLY','ALL'));log(many(n,'fertiger Download','fertige Downloads')+' aus der Liste geräumt.')}
+async function clearDone(){const l=downloads.links.filter(l=>l.finished),n=l.length;if(!n)return log('Nichts Fertiges in der Liste.');await wegraeumen('dl',l,videos.filter(v=>v.state==='done'));log(many(n,'fertiger Download','fertige Downloads')+' aus der Liste geräumt. ⌘Z holt sie zurück.')}
 async function confirmLinks(run=true){
  if(!grabber.links.length)return log('Der Linksammler ist leer.')
+ await endgueltig('gl')
  const some=grabber.selected().length>0,own=some?grabber.videos():videos.filter(v=>v.stage==='grab')
  let [l,p]=some?grabber.ids():[[],raw.gp.map(x=>x.uuid)]
+ if(run)platzPruefen((some?grabber.items():grabber.links).filter(x=>typeof x.uuid==='number'))
  const n=(some?grabber.items():grabber.links).length,left=grabber.links.length-n
  for(const v of own)if(!v.looking){v.stage='dl';v.state=run?'wait':'pause';v.addedDate=Date.now()}
  videoSave();if(run)videoPump()
  if(l.length||p.length){await act('Übernehmen',jd('/linkgrabberv2/moveToDownloadlist',l,p));if(run)await act('Start',jd('/downloadcontroller/start'))}
  log(many(n,'Link','Links')+' in die Downloads übernommen.');merge();if(left<=0)show(3)
 }
-async function removeGrabbed(){const [l,p]=grabber.ids(),n=grabber.items().length;if(!n)return;videoDrop(grabber.videos());if(l.length||p.length)await act('Entfernen',jd('/linkgrabberv2/removeLinks',l,p));log(many(n,'Link','Links')+' aus dem Linksammler entfernt.')}
+async function removeGrabbed(){const items=grabber.items(),n=items.length;if(!n)return;await wegraeumen('gl',items,grabber.videos());log(many(n,'Link','Links')+' aus dem Linksammler entfernt. ⌘Z holt sie zurück.')}
 async function removeOffline(){const ids=grabber.links.filter(l=>l.availability==='OFFLINE').map(l=>l.uuid).filter(x=>typeof x==='number');videoDrop(videos.filter(v=>v.stage==='grab'&&v.offline));if(!ids.length)return;await act('Aufräumen',jd('/linkgrabberv2/removeLinks',ids,[]));log(many(ids.length,'Offline-Link','Offline-Links')+' entfernt.')}
 
 // ---- Links hinzufügen
@@ -539,6 +559,7 @@ async function beginJobs(){
 }
 async function collect(links,pw='',run=false,still=false){
  const [own,rest]=videoLinks(links);videoAdd(own,run,still);links=rest;if(!/(https?|ftp):\/\//i.test(links))return
+ await endgueltig()
  log('Links werden geprüft …')
  const q={links,autostart:run,deepDecrypt:null};if(pw)q.extractPassword=pw
  await act('Links prüfen',jd('/linkgrabberv2/addLinks',q))
@@ -597,7 +618,10 @@ async function rename(tree){
  if(typeof d.uuid!=='number')return log('YouTube-Videos lassen sich hier nicht umbenennen.')
  const a=await ask({title:rows[0].pkg?'Paket umbenennen':'Datei umbenennen',input:d.name,dots:true,file:!rows[0].pkg,ok:'Umbenennen'}),name=a?.input.trim()
  if(!name||name===d.name)return
- if(await act('Umbenennen',jd((tree===downloads?'/downloadsV2':'/linkgrabberv2')+(rows[0].pkg?'/renamePackage':'/renameLink'),d.uuid,name))!==undefined)log('Umbenannt: '+name)
+ if(await act('Umbenennen',jd((tree===downloads?'/downloadsV2':'/linkgrabberv2')+(rows[0].pkg?'/renamePackage':'/renameLink'),d.uuid,name))!==undefined){
+  const weg=(tree===downloads?'/downloadsV2':'/linkgrabberv2')+(rows[0].pkg?'/renamePackage':'/renameLink'),id=d.uuid,alt=d.name
+  log('Umbenannt: '+name);merke('Umbenennen',()=>act('Umbenennen',jd(weg,id,alt)))
+ }
 }
 function menuParts(tree,base){
  const [l,p]=tree.ids(),jdOnly=l.length||p.length,rows=tree.selected(),one=rows.length===1?rows[0]:null,items=tree.items()
@@ -664,7 +688,9 @@ async function chosen([tag,path]){
  if(tag.startsWith('config|')){const [,i,st,k]=tag.split('|');await act('Ordner',jd('/config/set',i,st||null,k,path));log('Ordner gespeichert: '+path);if(page===9)show(9);return}
  if(tag==='standard'){await act('Ordner',jd('/config/set',GENERAL,null,'DefaultDownloadFolder',path));folder=path;$('folder').textContent=path.split('/').slice(-2).join(' / ');log('Neuer Download-Ordner: '+path);if(page===9)show(9);return}
  settings.dirs=[path,...settings.dirs.filter(d=>d!==path)].slice(0,8);saveSettings()
- const [base,ids]=tag.split('|');await act('Zielordner',jd(base+'/setDownloadDirectory',path,ids.split(',').map(Number)));log('Neuer Zielordner: '+path)
+ const [base,ids]=tag.split('|'),vorher=(base==='/downloadsV2'?downloads:grabber).packages.filter(x=>ids.split(',').includes(String(x.uuid))&&x.saveTo).map(x=>[x.uuid,x.saveTo])
+ if(vorher.length)merke('Ordner wählen',async()=>{for(const [id,d] of vorher)await act('Zielordner',jd(base+'/setDownloadDirectory',d,[id]))})
+ await act('Zielordner',jd(base+'/setDownloadDirectory',path,ids.split(',').map(Number)));log('Neuer Zielordner: '+path)
 }
 function selectEverything(){
  const a=document.activeElement
@@ -674,6 +700,7 @@ function selectEverything(){
 document.addEventListener('mousedown',e=>{if(!$('ctx').contains(e.target))$('ctx').hidden=true})
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape')$('ctx').hidden=true
+ if(e.metaKey&&!e.shiftKey&&e.key==='z'&&!/^(INPUT|TEXTAREA)$/.test(e.target?.tagName||'')){e.preventDefault();rueckgaengig();return}
  if(page===5&&e.metaKey&&e.key==='a'&&!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName||'')){e.preventDefault();sharedAll();return}
  const t=page===3?downloads:page===7?grabber:null
  if(!t||$('dlg').open||$('ask').open||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName||''))return
@@ -919,6 +946,7 @@ function videoPump(){
   const q=v.quality||settings.ytQuality,args=q==='audio'?['-f','ba/b','-x','--audio-format',settings.ytAudio]:['-f',q==='best'?'bv*+ba/b':'bv*[height<='+q+']+ba/b[height<='+q+']/b','--merge-output-format','mp4/mkv'];if(v.force)args.push('--force-overwrites')
   if(settings.ytCover&&!(q==='audio'&&settings.ytTags))args.push('--embed-metadata',...(q==='audio'&&settings.ytAudio==='opus'?[]:['--embed-thumbnail','--convert-thumbnails','jpg']))
   if(settings.ytSubs&&q!=='audio')args.push('--write-subs','--embed-subs','--sub-langs',settings.ytLang.replace(/[^\w,.*-]/g,''))
+  if(settings.bremse)args.push('--limit-rate',videoTempo()+'K')
   v.force=false;v.dir=v.dir||videoHome(v);send('youtube',{cmd:'load',id:v.uuid,url:v.url,dir:videoDir(v),nr:nummer(v),args:args.join('\n')})
  }
  videoSave()
@@ -1142,19 +1170,23 @@ function remember(){
  for(const p of downloads.packages){
   const kids=p.kids||[];if(!kids.length||!kids.every(k=>k.finished||!k.enabled)||!kids.some(k=>k.finished))continue
   const key=pastKey(p),files=kids.filter(k=>k.finished);let e=past.find(x=>x.key===key)
+  // Nochmal geladen: zählt als neues Paket
+  if(e&&before&&most({kids:files},'finishedDate')>e.at+1500&&Date.now()-most({kids:files},'finishedDate')<120000&&!versteckt.size){past.splice(past.indexOf(e),1);e=null}
   if(!e){
    const t0=least({kids:files},'addedDate'),t1=most({kids:files},'finishedDate')||Date.now()
-   e={key,name:p.name,size:files.reduce((n,k)=>n+(k.bytesTotal||0),0),files:files.map(k=>k.name),host:(p.hosts||[]).join(', '),at:t1,saveTo:p.saveTo,path:files.length===1?files[0].path||p.saveTo+'/'+files[0].name:''}
+   e={key,name:p.name,size:files.reduce((n,k)=>n+(k.bytesTotal||0),0),files:files.map(k=>k.name),urls:files.map(k=>k.url).filter(Boolean),host:(p.hosts||[]).join(', '),at:t1,saveTo:p.saveTo,path:files.length===1?files[0].path||p.saveTo+'/'+files[0].name:''}
    past.push(e);stats.packs++;pastSave()
-   if(before&&Date.now()-t1<120000){log('Paket „'+p.name+'“ ist komplett: '+many(files.length,'Datei','Dateien')+', '+size(e.size)+(t0<1e14&&t1>t0?', nach '+duration((t1-t0)/1000):'')+'.',null,'ok');joke('done')}
+   if(before&&Date.now()-t1<120000){log('Paket „'+p.name+'“ ist komplett: '+many(files.length,'Datei','Dateien')+', '+size(e.size)+(t0<1e14&&t1>t0?', nach '+duration((t1-t0)/1000):'')+'.',null,'ok');if(files.some(k=>ARCHIVE.test(k.name)))wartend.set(key,Date.now());else fertig(e)}
   }
+  // Archiv geht nicht von selbst auf: dann ist es mit dem Laden fertig
+  if(wartend.has(key)&&!e.asked){if(files.some(k=>k.extractionStatus==='RUNNING'))wartend.set(key,Date.now());else if(Date.now()-wartend.get(key)>180000){wartend.delete(key);fertig(e)}}
   if(!e.to&&!e.asked&&files.some(k=>k.extractionStatus==='SUCCESSFUL')&&!files.some(k=>k.extractionStatus&&k.extractionStatus!=='SUCCESSFUL'&&!/^(NA|ERROR.*)$/.test(k.extractionStatus))){
    e.asked=true;const since=least({kids:files},'finishedDate');whereTo().then(own=>send('unpacked',{id:key,path:own||p.saveTo,since:String(since),files:e.files.join('\n')}))
   }
  }
 }
 async function whereTo(){try{return await jd('/config/get',UNPACK,UNPACKCFG,'CustomExtractionPathEnabled')?await jd('/config/get',UNPACK,UNPACKCFG,'CustomExtractionPath'):''}catch{return ''}}
-function unpackedTo([key,to,inner]){const e=past.find(x=>x.key===key);if(!e)return;e.to=to;e.inner=inner.slice(0,60);stats.unpacked++;pastSave();log('„'+e.name+'“ entpackt nach '+to,null,'ok');joke('unpack');if(page===5)sharedFill()}
+function unpackedTo([key,to,inner]){const e=past.find(x=>x.key===key);if(!e)return;e.to=to;e.inner=inner.slice(0,60);stats.unpacked++;pastSave();log('„'+e.name+'“ entpackt nach '+to,null,'ok');if(wartend.delete(key))fertig(e);if(page===5)sharedFill()}
 let sharedKind='alle',sharedText='',sharedPick=null,sharedMany=[],sharedFrom=null,sharedList=[]
 function sharedPage(p){
  editing=null;sharedMany=sharedMany.filter(e=>past.includes(e))
@@ -1184,7 +1216,7 @@ function sharedFill(){
 const isMusic=n=>/\.(mp3|m4a|opus|flac|ogg)$/i.test(n||'')
 let editing=null
 function pastMove(e,from,to){const a=from.split('/').pop(),b=to.split('/').pop();e.files=e.files.map(f=>f===a?b:f);if(e.path===from){e.path=to;if(e.name===a.replace(/\.\w+$/,''))e.name=b.replace(/\.\w+$/,'')}pastSave()}
-function sharedForget(){const out=new Set(sharedMany.length?sharedMany:[sharedPick]);past=past.filter(x=>!out.has(x));sharedPick=null;sharedMany=[];editing=null;pastSave();sharedFill()}
+function sharedForget(){const alt=past;merke('Aus dem Verlauf nehmen',()=>{const da=new Set(past.map(e=>e.key));past=[...alt.filter(e=>!da.has(e.key)),...past].sort((a,b)=>a.at-b.at);pastSave();if(page===5)sharedFill()});const out=new Set(sharedMany.length?sharedMany:[sharedPick]);past=past.filter(x=>!out.has(x));sharedPick=null;sharedMany=[];editing=null;pastSave();sharedFill()}
 function sharedMark(){const t=$('shared');sharedList.forEach((x,n)=>t.rows[n]?.classList.toggle('sel',sharedMany.includes(x)))}
 function sharedClick(e,v){
  if(v.button===2||v.ctrlKey){if(sharedMany.includes(e))return;sharedMany=[e];sharedPick=sharedFrom=e}
@@ -1294,6 +1326,167 @@ async function tagChoose(text,length){
  const c=await ask({title:'Welches Lied ist es?',choices:top.map((o,n)=>[n,o.artist+' – '+o.title+(o.album&&o.album!==o.title?'  ·  '+o.album:'')+(o.year?'  ·  '+o.year:'')+(o.duration?'  ·  '+duration(o.duration):'')]),pick:0,ok:'Übernehmen'});return c&&tagFinish(top[+c.choice],list,top[+c.choice].album)
 }
 
+// ---- Rückgängig. Entferntes ist fünf Minuten nur versteckt und wird erst dann wirklich gelöscht.
+// So kommt es mit allem zurück, was schon geladen war.
+const versteckt=new Set(),schritte=[],wegListe=[];let zuletztZurueck=0
+function merke(text,fn,eintrag){schritte.push({text,fn,eintrag});if(schritte.length>30)schritte.shift()}
+async function rueckgaengig(){
+ const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA)$/.test(a.tagName))return document.execCommand('undo')
+ if($('dlg').open||$('ask').open||Date.now()-zuletztZurueck<250)return;zuletztZurueck=Date.now()
+ const s=schritte.pop();if(!s)return log('Es gibt nichts zum Zurückholen.')
+ await s.fn();log('Rückgängig gemacht: '+s.text+'.',null,'ok');merge();poll()
+}
+function ohneWeg(r){
+ if(!versteckt.size)return r
+ const paar=(links,packs)=>{
+  const da=links.filter(l=>!versteckt.has(l.uuid));if(da.length===links.length)return [links,packs]
+  const alle=new Map(),rest=new Map();for(const l of links)alle.set(l.packageUUID,(alle.get(l.packageUUID)||0)+1);for(const l of da){if(!rest.has(l.packageUUID))rest.set(l.packageUUID,[]);rest.get(l.packageUUID).push(l)}
+  return [da,packs.filter(p=>!alle.has(p.uuid)||rest.has(p.uuid)).map(p=>{const k=rest.get(p.uuid);if(!k||k.length===alle.get(p.uuid))return p;const sum=f=>k.reduce((n,l)=>n+(l[f]>0?l[f]:0),0);return {...p,childCount:k.length,bytesTotal:sum('bytesTotal'),bytesLoaded:sum('bytesLoaded'),finished:k.every(l=>l.finished)}})]
+ }
+ const [dl,dp]=paar(r.dl,r.dp),[gl,gp]=paar(r.gl,r.gp);return {dl,dp,gl,gp}
+}
+async function anhalten(ids){
+ const hot=raw.dl.some(x=>x.running&&ids.includes(x.uuid));await jd('/downloadsV2/setEnabled',false,ids,[]);if(!hot)return
+ const others=raw.dl.some(x=>x.enabled&&!x.finished&&!ids.includes(x.uuid));await jd('/downloadcontroller/stop')
+ for(let i=0;i<40&&others;i++){await wait(250);if(['IDLE','STOPPED_STATE'].includes(await jd('/downloadcontroller/getCurrentState'))){await jd('/downloadcontroller/start');break}}
+}
+async function wegraeumen(art,items,own){
+ const l=items.filter(x=>typeof x.uuid==='number'),ids=l.map(x=>x.uuid),an=art==='dl'?l.filter(x=>x.enabled&&!x.finished).map(x=>x.uuid):[]
+ const film=own.map(v=>({at:videos.indexOf(v),v:{...v,state:v.state==='run'?'wait':v.state,speed:0}})).sort((a,b)=>a.at-b.at)
+ const e={art,ids,zeit:Date.now(),merk:l.map(x=>({a:art,n:x.name,u:x.url||''}))}
+ if(own.length)videoDrop([...own])
+ if(ids.length){ids.forEach(x=>versteckt.add(x));wegListe.push(e);wegSpeichern()}
+ merke(many(items.length,'Eintrag','Einträge')+' entfernen',async()=>{
+  for(const f of film)if(!videos.some(v=>v.uuid===f.v.uuid)){
+   if(f.v.stage==='grab')beforeGrab?.set(f.v.uuid,'ONLINE')
+   videos.splice(Math.min(f.at,videos.length),0,f.v);if(f.v.looking)videoProbe(f.v)
+  }
+  videoSave();videoPump()
+  if(!ids.length)return
+  ids.forEach(x=>{versteckt.delete(x);if(art==='gl')beforeGrab?.set(x,'ONLINE')});const i=wegListe.indexOf(e);if(i>=0)wegListe.splice(i,1);wegSpeichern()
+  if(an.length)await act('Zurückholen',jd('/downloadsV2/setEnabled',true,an,[]))
+ },ids.length?e:null)
+ raw=ohneWeg(raw);merge();if(an.length)await act('Entfernen',anhalten(an))
+}
+function wegSpeichern(){settings.weg=wegListe.flatMap(e=>e.merk).slice(-2000);saveSettings()}
+async function endgueltig(art,vor=Infinity){
+ for(const e of wegListe.filter(e=>(!art||e.art===art)&&e.zeit<vor)){
+  wegListe.splice(wegListe.indexOf(e),1);const i=schritte.findIndex(s=>s.eintrag===e);if(i>=0)schritte.splice(i,1)
+  await act('Entfernen',jd((e.art==='dl'?'/downloadsV2':'/linkgrabberv2')+'/removeLinks',e.ids,[]));wegSpeichern()
+ }
+}
+function wegAlt(){if(ready&&wegListe.length)endgueltig('',Date.now()-300000)}
+// Was beim letzten Beenden noch versteckt war, jetzt wirklich entfernen
+let altGeprueft=false
+function altesWeg(){
+ if(altGeprueft)return;altGeprueft=true;if(!settings.weg?.length||wegListe.length)return
+ const soll=new Map();for(const w of settings.weg){const k=w.a+'|'+w.n+'|'+w.u;soll.set(k,(soll.get(k)||0)+1)}
+ const nimm=(a,l)=>l.filter(x=>{const k=a+'|'+x.name+'|'+(x.url||''),n=soll.get(k)||0;if(!n||a==='dl'&&x.enabled&&!x.finished)return false;soll.set(k,n-1);return true}).map(x=>x.uuid)
+ const d=nimm('dl',raw.dl),g=nimm('gl',raw.gl);settings.weg=[];saveSettings()
+ if(d.length)act('Aufräumen',jd('/downloadsV2/removeLinks',d,[]));if(g.length)act('Aufräumen',jd('/linkgrabberv2/removeLinks',g,[]))
+}
+
+// ---- Fertig-Meldung
+const wartend=new Map(),FERTIG=[
+ 'Der Esel hat geliefert und steht jetzt im Flur. Karotte wäre nett.','Paket ist da. Die Nachbarn haben nichts gemerkt.','Abgeliefert, ohne Kratzer und fast ohne Eselshaare.','Der Esel hat unterwegs nur einmal Pause gemacht. Höchstens zweimal.',
+ 'Alles da. Der Esel tut jetzt so, als wäre das leicht gewesen.','Auftrag erledigt. Der Esel verlangt Heu, und zwar das gute.','Steht im Stall und wartet auf dich.','Der Esel schwört, er hat nicht reingeguckt. Er fand es aber gut.',
+ 'Zugestellt. Unterschreiben musst du nicht, der Esel kann eh nicht lesen.','Geladen und gestriegelt. Also das Paket, nicht der Esel.','Der Esel ist da, die Post kommt erst morgen.','Fertig. Der Esel legt die Ohren an und macht ein Nickerchen.',
+ 'Der Esel war schneller als die Waschmaschine.','Pünktlich wie die Bahn. Also, pünktlicher.']
+let fertigNeu=[],fertigUhr=0,letzterSatz=-1
+function fertig(e){
+ fertigNeu.push(e);clearTimeout(fertigUhr);fertigUhr=setTimeout(()=>{
+  const l=fertigNeu;fertigNeu=[];let n;do n=Math.floor(Math.random()*FERTIG.length);while(n===letzterSatz);letzterSatz=n
+  const t=l.length===1?'„'+l[0].name+'“ ist fertig'+(l[0].to?' und ausgepackt.':'.'):many(l.length,'Paket ist','Pakete sind')+' fertig.',x=l[l.length-1]
+  log(FERTIG[n],null,'fun');eselSagt(t,FERTIG[n],l.length===1?'Öffnen':'Shared Files',()=>{if(l.length>1)return show(5);x.to?oeffne('folder',x.to):x.path?oeffne('launch',x.path):oeffne('folder',x.saveTo)})
+  if(!document.hasFocus())send('melde',{title:t,text:FERTIG[n]})
+ },900)
+}
+
+// ---- Schon mal geladen?
+const allerwelt=/^(sample|cover|folder|readme|info|index|download|video|audio|track ?\d*|\d+)\.\w+$/i
+function schonDa(list){
+ const treffer=new Map(),alte=[...past].reverse()
+ for(const l of list){const e=alte.find(e=>l.url&&e.urls?.includes(l.url)||l.name.length>7&&/\.\w{2,4}$/.test(l.name)&&!allerwelt.test(l.name)&&e.files.includes(l.name));if(e&&!treffer.has(e))treffer.set(e,l)}
+ if(!treffer.size)return
+ const [e]=[...treffer.keys()].slice(-1),wann=new Date(e.at),tag=wann.toDateString()===new Date().toDateString()?'heute um '+wann.toLocaleTimeString('de-CH',{hour:'2-digit',minute:'2-digit'}):'am '+wann.toLocaleDateString('de-CH')
+ const t='„'+e.name+'“ hattest du schon '+tag+'.',x=(treffer.size>1?'Und '+many(treffer.size-1,'weiteres Paket','weitere Pakete')+' auch. ':'')+'Der Esel schleppt es nochmal, wenn du es startest. Nötig ist es vielleicht nicht.'
+ log(t+' '+x);eselSagt(t,x,'Ordner öffnen',()=>oeffne('folder',e.to||e.saveTo))
+}
+
+// ---- Reicht der Platz?
+const platzFragen=[],platzGesagt=new Map();let platzUhr=0
+function platzIst(l){platzFragen.shift()?.(l)}
+function platzBald(){clearTimeout(platzUhr);platzUhr=setTimeout(()=>platzPruefen(),1500)}
+async function platzPruefen(dazu=[]){
+ const offen=x=>Math.max(0,(x.bytesTotal>0?x.bytesTotal:0)-(x.bytesLoaded||0)),ort=new Map([...raw.dp,...raw.gp].map(p=>[p.uuid,p.saveTo]))
+ const last=new Map(),leg=(d,a,b)=>{if(!d)return;const x=last.get(d)||[0,0];x[0]+=a;x[1]+=b;last.set(d,x)}
+ const eigen=await whereTo()
+ for(const x of [...raw.dl.filter(l=>l.enabled&&!l.finished),...dazu]){const d=ort.get(x.packageUUID)||folder;leg(d,offen(x),0);if(ARCHIVE.test(x.name))leg(eigen||d,0,x.bytesTotal>0?x.bytesTotal:0)}
+ for(const v of videos)if(v.stage==='dl'&&['run','wait'].includes(v.state))leg(v.dir||videoHome(v),Math.max(0,(v.total||0)-(v.loaded||0)),0)
+ const dirs=[...last.keys()];if(!dirs.length)return
+ const frei=await new Promise(r=>{platzFragen.push(r);send('platz',{paths:dirs.join('\n')})}),vol=new Map()
+ dirs.forEach((d,i)=>{const f=frei[i];if(!f||!(f.frei>=0))return;const v=vol.get(f.platte)||{frei:f.frei,laden:0,aus:0};v.laden+=last.get(d)[0];v.aus+=last.get(d)[1];vol.set(f.platte,v)})
+ for(const [name,v] of vol){
+  const zuwenig=v.laden>v.frei,eng=!zuwenig&&v.laden+v.aus>v.frei;if(!zuwenig&&!eng){platzGesagt.delete(name);continue}
+  const fehlt=v.laden+(eng?v.aus:0)-v.frei,alt=platzGesagt.get(name);if(alt&&alt.z===zuwenig&&Date.now()-alt.t<900000&&fehlt<alt.f*1.2)continue
+  platzGesagt.set(name,{z:zuwenig,t:Date.now(),f:fehlt})
+  const wo=name==='/'?'deinem Mac':'„'+name.split('/').pop()+'“',t=zuwenig?'Der Stall ist zu klein: Es fehlen '+size(fehlt)+'.':'Zum Auspacken wird es eng.'
+  const x=zuwenig?'Der Esel muss noch '+size(v.laden)+' holen, auf '+wo+' sind nur '+size(v.frei)+' frei. Platz machen oder einen anderen Ordner wählen.':'Zum Laden reicht es auf '+wo+'. Zum Entpacken braucht der Esel etwa '+size(fehlt)+' mehr.'
+  log(t+' '+x,null,'');eselSagt(t,x,'Ordner zeigen',()=>send('folder',{path:dirs[0]}))
+ }
+}
+
+// ---- Bremse auf „Disconnect“: 1. Klick bremst, 2. hält an, 3. lädt normal
+const videoTempo=()=>Math.max(10,Math.round(settings.bremsTempo/(raw.dl.some(l=>l.running)?2:1)/Math.max(1,Math.min(settings.ytParallel,videos.filter(v=>v.stage==='dl'&&['run','wait'].includes(v.state)).length))))
+async function bremsen(neu){
+ const alt=settings.bremse?.alt||null;settings.bremse={alt};saveSettings();counts()
+ if(ready)await act('Bremse',(async()=>{
+  if(!alt)settings.bremse.alt=[await jd('/config/get',GENERAL,null,'DownloadSpeedLimitEnabled'),await jd('/config/get',GENERAL,null,'DownloadSpeedLimit')];saveSettings()
+  await jd('/config/set',GENERAL,null,'DownloadSpeedLimit',Math.round(settings.bremsTempo*1024/(videosBusy()?2:1)));await jd('/config/set',GENERAL,null,'DownloadSpeedLimitEnabled',true)
+ })())
+ videoNeustart();if(!neu)log('Auf die Bremse getreten: Der Esel trabt nur noch mit höchstens '+settings.bremsTempo+' KB/s. Nochmal klicken hält an.')
+}
+async function bremseLos(){
+ const b=settings.bremse;if(!b)return;settings.bremse=null;saveSettings();counts()
+ if(ready&&b.alt)await act('Bremse',(async()=>{await jd('/config/set',GENERAL,null,'DownloadSpeedLimit',b.alt[1]);await jd('/config/set',GENERAL,null,'DownloadSpeedLimitEnabled',!!b.alt[0])})())
+ videoNeustart()
+}
+// Ein laufendes Video kennt nur sein Tempo vom Start: kurz anhalten, es geht an derselben Stelle weiter
+function videoNeustart(){
+ const l=videos.filter(v=>v.state==='run'&&!/Tags/.test(v.status||''));if(!l.length)return
+ for(const v of l){send('youtube',{cmd:'stop',id:v.uuid});v.state='wait';v.speed=0;v.at=Date.now()+1400};setTimeout(videoPump,1600)
+}
+
+// ---- Nach dem letzten Download schlafen oder ausschalten
+let danach='',danachScharf=false,danachSeit=0
+function danachSetzen(v){
+ danach=v;danachScharf=false;danachSeit=0;if(!v)return log('Nach dem letzten Download passiert nichts.')
+ if(v==='aus')send('energie',{was:'fragen'})
+ log('Nach dem letzten Download '+(v==='aus'?'schaltet der Esel den Mac aus.':'legt der Esel den Mac schlafen.'))
+}
+const nochWas=()=>videosBusy()||downloads.links.some(l=>l.enabled&&['run','wait'].includes(kind(l)))||['RUNNING','PAUSE','STOPPING'].includes(dlState)||wartend.size>0
+async function danachSehen(){
+ if(!danach||danachSeit<0)return
+ if(nochWas()){if(videosBusy()||['RUNNING','PAUSE'].includes(dlState))danachScharf=true;danachSeit=0;return}
+ if(!danachScharf)return;const now=Date.now();if(!danachSeit){danachSeit=now;return}
+ if(now-danachSeit<8000)return;danachSeit=-1
+ if(ready&&((await jd('/extraction/getQueue').catch(()=>0))||[]).length){danachSeit=0;return}
+ const was=danach,wort=was==='aus'?'ausschalten':'schlafen legen';send('front')
+ let rest=60,aus=false;const a=ask({title:'Alles geladen',text:'Der Esel will den Mac '+wort+'. Noch 60 Sekunden.',ok:'Sofort',cancel:'Abbrechen'}).then(x=>{aus=true;return x})
+ const uhr=setInterval(()=>{if($('asktitle').textContent!=='Alles geladen')return;rest--;const p=$('askbody').querySelector('p');if(p&&!aus)p.textContent='Der Esel will den Mac '+wort+'. Noch '+many(rest,'Sekunde','Sekunden')+'.';if(rest<=0&&!aus)$('askbody').querySelector('button')?.click()},1000)
+ const ja=await a;clearInterval(uhr);danach='';danachScharf=false;danachSeit=0;if(page===10)show(10)
+ if(!ja)return log('Abgebrochen. Der Mac bleibt an.')
+ log('Gute Nacht. Der Esel macht das Licht aus.');await wait(1500);send('energie',{was})
+}
+
+// ---- Restvolumen unten in der Leiste
+async function restZeigen(){
+ if(!ready)return;let l=[];try{l=await accounts()}catch{return}
+ const t=[['Deepbrid',/deepbrid/i],['LinkSnappy',/linksnappy/i]].map(([n,r])=>{const a=l.find(a=>r.test(a.hostname)&&a.enabled!==false&&!a.errorString);return a&&n+': '+(a.trafficMax>0&&a.trafficLeft>=0?size(a.trafficLeft)==='–'?'leer':size(a.trafficLeft):'∞')}).filter(Boolean)
+ $('rest').hidden=!t.length;$('rest').textContent=t.join('  ·  ');$('rest').title='Restvolumen. ∞ heißt unbegrenzt. Klick öffnet die Konten.'
+}
+$('rest').onclick=()=>show(2)
+
 // ---- Statistik
 const two=n=>String(n).padStart(2,'0'),dayKey=d=>d.getFullYear()+'-'+two(d.getMonth()+1)+'-'+two(d.getDate()),hourKey=d=>dayKey(d)+'T'+two(d.getHours())
 function count(host,n){if(!(n>0))return;const d=new Date(),h=hourKey(d),k=dayKey(d);stats.total+=n;stats.hours[h]=(stats.hours[h]||0)+n;stats.days[k]=(stats.days[k]||0)+n;stats.hosts[host||'?']=(stats.hosts[host||'?']||0)+n}
@@ -1386,6 +1579,7 @@ function optionsPage(p){
   const f=box('Browser'),h=el('input');h.value=settings.home;h.onchange=()=>{const u=webAddress(h.value);if(u){settings.home=h.value=u;saveSettings();log('Startseite gespeichert.')}};f.append(optionRow('Startseite',h));tick(f,'Werbeblocker','blocker',on=>send('web',{cmd:'blocker',on:on?'1':'0'}),blockerText)
  }
  if(quick[cat])quickBox(box(cat),quick[cat])
+ if(cat==='Downloads'){const f=box('Bremse'),n=el('input');n.type='number';n.min=10;n.value=settings.bremsTempo;n.style.width='110px';n.onchange=async()=>{settings.bremsTempo=Math.max(10,Math.round(+n.value)||500);n.value=settings.bremsTempo;saveSettings();log('Bremse: höchstens '+settings.bremsTempo+' KB/s.');if(settings.bremse)await bremsen(true)};f.append(optionRow('Gebremst höchstens (KB/s)',n,'Klick auf „Disconnect“: 1. Klick bremst, 2. Klick hält an, 3. Klick lädt wieder normal.'))}
  if(cat==='Aussehen')stylePicker(body)
  if(cat==='Skripte')scriptsPage(body)
  if(cat==='Profi'){
@@ -1452,6 +1646,6 @@ function scriptFile([name,text]){
  try{const d=JSON.parse(text);for(const x of Array.isArray(d)?d:d.scripts||[d])if(x&&typeof x.script==='string')add.push({...STARTER,...x,id:Date.now()+add.length})}catch{add=[{...STARTER,name:name.replace(/\.\w+$/,''),script:text,id:Date.now()}]}
  if(!add.length)return log(name+' enthält kein Skript.');scripts.push(...add);scriptAt=scripts.length-1;scriptSave(many(add.length,'Skript','Skripte')+' aus '+name+' geladen.')
 }
-log('deMule v0.7.8. Der Esel ist zurück!')
+log('deMule v0.8.0. Der Esel ist zurück!')
 send('load')
 

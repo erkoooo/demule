@@ -5,7 +5,8 @@
 <key>CFBundleIconFile</key><string>demule.icns</string>
 <key>CFBundleDisplayName</key><string>deMule</string><key>LSMinimumSystemVersion</key><string>12.0</string><key>CFBundleName</key><string>deMule</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>31</string>
-<key>CFBundleShortVersionString</key><string>0.7.8</string>
+<key>CFBundleVersion</key><string>32</string>
+<key>CFBundleShortVersionString</key><string>0.8.0</string>
+<key>NSAppleEventsUsageDescription</key><string>Damit deMule den Mac nach dem letzten Download ausschalten kann, wenn du das unter Tools wählst.</string>
 <key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoads</key><true/></dict>
 </dict></plist>

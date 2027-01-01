@@ -1,6 +1,7 @@
 import Cocoa
 import WebKit
 import UniformTypeIdentifiers
+import UserNotifications
 
 // demule ist die Oberfläche. Die Arbeit macht JDownloader, der unsichtbar im Hintergrund läuft
 // und über seine lokale Schnittstelle gesteuert wird. Die ganze Bedienlogik steht in ui/app.js.
@@ -124,7 +125,7 @@ enum FrameStyle:String, CaseIterable {case xp, vista, platinum, aqua}
  }
 }
 
-final class Controller:NSObject,WKScriptMessageHandler,NSApplicationDelegate,WKNavigationDelegate {
+final class Controller:NSObject,WKScriptMessageHandler,NSApplicationDelegate,WKNavigationDelegate,UNUserNotificationCenterDelegate {
  var win:NSWindow!,view:WKWebView!
  var busy=0,closing=false,activity:NSObjectProtocol?,clipboard:Timer?,clipCount=0
  lazy var browser=Browser(host:win.contentView!,store:motor.base){ [weak self] fn,value in self?.js(fn,value) }
@@ -150,7 +151,7 @@ final class Controller:NSObject,WKScriptMessageHandler,NSApplicationDelegate,WKN
  func applicationDidFinishLaunching(_ n:Notification){
  activity=ProcessInfo.processInfo.beginActivity(options:.userInitiatedAllowingIdleSystemSleep,reason:"Downloads")
  let menu=NSMenu()
- for (title,commands) in [("deMule",[("Beenden","terminate:","q")]),("Bearbeiten",[("Rückgängig","undo:","z"),("Ausschneiden","cut:","x"),("Kopieren","copy:","c"),("Einfügen","paste:","v"),("Alles auswählen","selectAllRows:","a")])] {
+ for (title,commands) in [("deMule",[("Beenden","terminate:","q")]),("Bearbeiten",[("Rückgängig","undoAnything:","z"),("Ausschneiden","cut:","x"),("Kopieren","copy:","c"),("Einfügen","paste:","v"),("Alles auswählen","selectAllRows:","a")])] {
  let sub=NSMenu(title:title);menu.addItem(withTitle:title,action:nil,keyEquivalent:"").submenu=sub
  for (label,action,key) in commands{sub.addItem(withTitle:label,action:Selector(action),keyEquivalent:key)}
  }
@@ -184,6 +185,44 @@ final class Controller:NSObject,WKScriptMessageHandler,NSApplicationDelegate,WKN
  @objc func selectAllRows(_ sender:Any?){
  if let r=win.firstResponder as? NSView,browser.tabs.contains(where:{r.isDescendant(of:$0.view)}){NSApp.sendAction(#selector(NSText.selectAll(_:)),to:r,from:sender)}
  else{view.evaluateJavaScript("selectEverything()")}
+ }
+ @objc func undoAnything(_ sender:Any?){
+ if let r=win.firstResponder as? NSView,browser.tabs.contains(where:{r.isDescendant(of:$0.view)}){NSApp.sendAction(Selector(("undo:")),to:nil,from:sender)}
+ else{view.evaluateJavaScript("rueckgaengig()")}
+ }
+ // Freier Platz auf der Platte, auf der ein Ordner liegt (oder liegen wird)
+ func platz(_ path:String)->Any{
+ var u=URL(fileURLWithPath:path);while u.path != "/" && !fm.fileExists(atPath:u.path){u.deleteLastPathComponent()}
+ guard let v=try? u.resourceValues(forKeys:[.volumeAvailableCapacityForImportantUsageKey,.volumeAvailableCapacityKey,.volumeURLKey]) else{return NSNull()}
+ let wichtig=v.volumeAvailableCapacityForImportantUsage ?? 0
+ return ["frei":wichtig>0 ? wichtig:Int64(v.volumeAvailableCapacity ?? 0),"platte":v.volume?.path ?? "/"] as [String:Any]
+ }
+ func melde(_ title:String,_ text:String){
+ let c=UNUserNotificationCenter.current();c.delegate=self
+ c.requestAuthorization(options:[.alert,.sound]){ok,_ in
+ guard ok else{return}
+ let n=UNMutableNotificationContent();n.title=title;n.body=text;n.sound = .default
+ UNUserNotificationCenter.current().add(UNNotificationRequest(identifier:UUID().uuidString,content:n,trigger:nil))
+ }
+ }
+ nonisolated func userNotificationCenter(_ c:UNUserNotificationCenter,didReceive r:UNNotificationResponse,withCompletionHandler done:@escaping()->Void){
+ DispatchQueue.main.async{self.win.makeKeyAndOrderFront(nil);NSApp.activate(ignoringOtherApps:true)};done()
+ }
+ func energie(_ was:String){
+ func skript(_ t:String){DispatchQueue.global().async{
+ let p=Process();p.executableURL=URL(fileURLWithPath:"/usr/bin/osascript");p.arguments=["-e",t];p.standardOutput=FileHandle.nullDevice;p.standardError=FileHandle.nullDevice
+ try? p.run();p.waitUntilExit();let gut=p.terminationStatus==0
+ if !gut{DispatchQueue.main.async{self.say("Der Mac lässt sich so nicht ausschalten. In den Systemeinstellungen unter Datenschutz → Automation bei deMule „System Events“ erlauben.")}}
+ }}
+ #if SELFTEST
+ say("Test: "+was)
+ #else
+ switch was{
+ case "fragen":skript("tell application \"System Events\" to get name of startup disk")
+ case "aus":skript("tell application \"System Events\" to shut down")
+ default:let p=Process();p.executableURL=URL(fileURLWithPath:"/usr/bin/pmset");p.arguments=["sleepnow"];try? p.run()
+ }
+ #endif
  }
  // Nächster vorhandener Ordner, falls etwas verschoben wurde
  func nearest(_ path:String)->URL?{
@@ -245,6 +284,9 @@ final class Controller:NSObject,WKScriptMessageHandler,NSApplicationDelegate,WKN
  js("unpackedTo",[d["id"] ?? "",dirs.count==1 && fresh.count==1 ? dirs[0].path:base.path,fresh.map{$0.lastPathComponent}.sorted()] as [Any])
  case "check":
  let paths=(d["paths"] ?? "").components(separatedBy:"\n");js("checked",paths.filter{fm.fileExists(atPath:$0)})
+ case "platz":js("platzIst",(d["paths"] ?? "").components(separatedBy:"\n").map(platz))
+ case "melde":melde(d["title"] ?? "deMule",d["text"] ?? "")
+ case "energie":energie(d["was"] ?? "")
  case "import":
  let p=NSOpenPanel();p.allowsMultipleSelection=true;p.allowedContentTypes=[.json,.javaScript,.plainText]
  if p.runModal() == .OK{for u in p.urls{if let t=try? String(contentsOf:u,encoding:.utf8){js("scriptFile",[u.lastPathComponent,t])}}}

@@ -22,6 +22,6 @@ window.webkit={messageHandlers:{app:{postMessage:d=>{if(d.action in vorOrt){vorO
 ;(async()=>{let fertig=0;for(let n=0;;){
  const halt=new AbortController(),uhr=setTimeout(()=>halt.abort(),30000)
  try{const r=await fetch(KERN,{headers:{...KOPF,'X-Fertig':String(fertig)},signal:halt.signal,cache:'no-store'});if(r.status!==200)throw 0;const l=await r.json();n=0
-  for(const c of l)if(c.id>fertig){fertig=c.id;try{if(c.fn==='vorn')vorOrt.front();else if(c.fn==='pruefen'&&window.pruefen)pruefen(c.value);else if(typeof window[c.fn]==='function')window[c.fn](c.value)}catch(e){console.error(c.fn,e)}}
+  for(const c of l)if(c.id>fertig){fertig=c.id;try{if(c.fn==='vorn')vorOrt.front();else if(c.fn==='zumachen')window.close();else if(c.fn==='pruefen'&&window.pruefen)pruefen(c.value);else if(typeof window[c.fn]==='function')window[c.fn](c.value)}catch(e){console.error(c.fn,e)}}
  }catch(e){if(++n>40)return window.close();await new Promise(r=>setTimeout(r,300))}finally{clearTimeout(uhr)}
 }})()

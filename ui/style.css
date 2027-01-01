@@ -143,3 +143,5 @@ body.colsize,body.colsize *{cursor:col-resize!important}
 #esel{position:fixed;right:14px;bottom:36px;z-index:60;width:330px;display:flex;gap:9px;background:#ffffe1;border:1px solid #7f7c6c;border-radius:5px;padding:9px 8px 9px 10px;box-shadow:2px 3px 7px #0005}#esel[hidden]{display:none}#esel i{flex:0 0 40px;height:56px;background:var(--esel) center/contain no-repeat}#esel div{flex:1;min-width:0;overflow-wrap:anywhere}#esel p{margin:3px 0 0;line-height:15px}#esel div button{margin-top:7px;height:20px}#esel>button{align-self:flex-start;min-width:0;width:18px;height:18px;padding:0;border:0;background:none;box-shadow:none}
 #askbody .dots{display:flex;align-items:center;gap:5px;margin-top:7px}#askbody .dots input{width:auto;margin:0}
 .indent.solo{width:14px}
+
+#count{cursor:default}#suche{width:108px;min-width:60px;flex:0 1 108px;height:19px;margin-right:4px;font:11px Tahoma,Arial}#rest{cursor:default;white-space:pre}#rest[hidden],#suche[hidden]{display:none}
