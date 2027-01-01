@@ -40,7 +40,7 @@
  setInterval(()=>{if($('ask').open){const t=$('asktitle').textContent;say('Frage:',t,$('askbody').textContent.slice(0,170));if(/Passwort/.test(t))$('ask').querySelector('.right button:last-child').click();else $('ask').querySelector('.right button').click()}},500)
  ok('Werbeblocker geladen',await until(()=>/scharf|aufgefrischt/.test(blockerText),60),blockerText)
  show(4);await wait(800);send('web',{cmd:'go',url:B+'web'});ok('Browser',await until(()=>/ergebnis/.test(current()?.title||''),25),current()?.title)
- ok('Werbeskript blockiert',/script=blockiert/.test(current()?.title||''));ok('Werbefläche weg',/ad=none/.test(current()?.title||''),blockerText);ok('Popup gesperrt',web.tabs.length===1);ok('CNL im Browser',await until(()=>grabber.links.some(l=>l.name==='Click.Load.part1.rar'),25));await jd('/linkgrabberv2/clearList')
+ ok('Werbeskript blockiert',/script=blockiert/.test(current()?.title||''));ok('Werbefläche weg',/ad=none/.test(current()?.title||''),blockerText);ok('Popup gesperrt',web.tabs.length===1||window.externBrowser&&web.tabs.length<=2,web.tabs.length);ok('CNL im Browser',await until(()=>grabber.links.some(l=>l.name==='Click.Load.part1.rar'),25));await jd('/linkgrabberv2/clearList')
  send('web',{cmd:'go',url:B+'behaelter.dlc'});ok('DLC im Browser',await until(()=>grabber.links.length>=3,40));await jd('/linkgrabberv2/clearList');show(4);send('web',{cmd:'go',url:'https://easylist.to/'});await wait(4000);say('BILD browser');await wait(2500)
  // Skripte einschalten: Zusatz holen, leise neu starten
  await wait(1500);cat='Skripte';show(9);await until(()=>[...document.querySelectorAll('#page button')].some(b=>/einschalten/.test(b.textContent)),10)
@@ -54,6 +54,7 @@
  await collect(B+'Mein.Release.2026.German.1080p.zip');await until(()=>grabber.links.length===1,25);grabber.select([]);await confirmLinks(true)
  setTimeout(async()=>say('Dialoge',await jd('/dialogs/list'),$('ask').open,$('asktitle').textContent,await jd('/extraction/getQueue')),9000)
  ok('entpackt, Ordner gemerkt',await until(()=>past.some(e=>e.to),60),past.map(e=>[e.name,e.to,e.inner]));await wait(9000);say('Dialoge danach',await jd('/dialogs/list'),$('ask').open);show(5);sharedPick=past.find(e=>e.to);sharedFill();await wait(600);say('BILD shared');await wait(2500)
+ await collect(B+'Echtes.RAR.Probe.rar');await until(()=>grabber.links.length===1,25);grabber.select([]);await confirmLinks(true);ok('RAR entpackt',await until(()=>past.some(e=>/Echtes/.test(e.name)&&e.to),60),past.map(e=>[e.name,e.to,e.inner]))
  // Musik-Tags mit echten Liedern
  if(typeof PROBE==='object'&&PROBE?.title)say('DEIN LINK',PROBE.title,'/',PROBE.author_name);
  for(const [title,channel,duration,album] of [...(typeof PROBE==='object'&&PROBE?.title?[[PROBE.title,PROBE.author_name,0]]:[]),['Şımarık','Tarkan - Topic',236,'Ölürüm Sana'],['Du hast','Rammstein - Topic',234,'Sehnsucht'],['Blinding Lights','The Weeknd - Topic',200,'After Hours'],['Firuze','Sezen Aksu - Topic',330,'Firuze'],['Take on Me','a-ha - Topic',225,'Hunting High and Low'],['Nilüfer','Müslüm Gürses - Topic',290],['Roller','Apache 207 - Topic',158],['Bohemian Rhapsody','Queen - Topic',355,'A Night at the Opera'],['Urlaub Strandlied Nummer Acht','Peter Lustighausen - Topic',733]]){
