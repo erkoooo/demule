@@ -556,7 +556,8 @@ function menuRows(box,items,depth=0){
    b.append(el('em','▶'));const s=el('div',null,'menu');s.hidden=true;menuRows(s,it.sub,depth+1);w.append(s)
    w.onmouseenter=()=>{if(it.off)return;s.hidden=false;s.style.left='';s.style.top='-3px';const a=w.getBoundingClientRect(),m=s.getBoundingClientRect();s.style.left=(a.right+m.width>innerWidth?-m.width+3:a.width-3)+'px';const low=a.top+m.height-innerHeight+8;if(low>0)s.style.top=-3-low+'px'}
    w.onmouseleave=()=>s.hidden=true
-  }else b.onclick=()=>{$('ctx').hidden=true;syncWeb();it.fn()}
+  }
+  if(it.fn)b.onclick=()=>{$('ctx').hidden=true;syncWeb();it.fn()}
   box.append(w)
  }
 }
@@ -572,6 +573,7 @@ function dirMenu(base,packs){
 function dirButton(e){
  const some=grabber.selected().length,items=some?grabber.items():grabber.links,packs=grabber.packages.filter(x=>typeof x.uuid==='number'&&items.some(y=>y.packageUUID===x.uuid))
  if(!packs.length)return log('Im Linksammler ist noch nichts, das einen Zielordner braucht.')
+ if(!settings.dirs.length)return send('choose',{tag:'/linkgrabberv2|'+packs.map(x=>x.uuid).join(',')})
  e.stopPropagation();openMenu(e,some?'Zielordner für die Auswahl':'Zielordner für alle',dirMenu('/linkgrabberv2',packs))
 }
 function menuParts(tree,base){
@@ -583,7 +585,7 @@ function menuParts(tree,base){
   links:{icon:'links',label:'Links …',fn:async()=>{const t=items.map(x=>x.url).filter(Boolean).join('\n');if(await ask({title:'Links',area:t,ok:'Kopieren',cancel:'Schließen'})){send('copy',{text:t});log('Links kopiert.')}}},
   paste:{icon:'paste',label:'Links einfügen',fn:()=>{addLinks();setTimeout(()=>document.execCommand('paste'),50)}},
   web:{icon:'web',label:'Web-Dienste',off:!one,sub:[{label:'Seite im Browser öffnen',off:!items[0]?.url,fn:()=>webOpen(items[0].url)},{label:'Im Internet nach dem Namen suchen',fn:()=>webOpen(searchUrl(one.data.name.replace(/\.(part\d+\.)?\w{2,4}$/i,'').replace(/[._]/g,' ')))}]},
-  dir:{icon:'open',label:'Zielordner ändern',off:!pids.length,sub:dirMenu(base,packs)},
+  dir:{icon:'open',label:'Ordner wählen …',bold:true,off:!pids.length,fn:()=>send('choose',{tag:base+'|'+pids.join(',')}),sub:settings.dirs.length?dirMenu(base,packs).slice(2):null},
   category:{icon:'cat',label:'Kategorie zuweisen',off:!jdOnly,sub:[{label:'In neues Paket …',fn:async()=>{const a=await ask({title:'Neues Paket',input:packs[0]?.name||'',ok:'Verschieben'});if(a?.input.trim())act('Neues Paket',jd(base+'/movetoNewPackage',l,p,a.input.trim(),packs[0]?.saveTo||null))}},...(l.length?[null,...tree.packages.filter(x=>typeof x.uuid==='number'&&!pids.includes(x.uuid)).slice(0,12).map(x=>({label:x.name,fn:()=>act('Verschieben',jd(base+'/moveLinks',l,0,x.uuid))}))]:[])]},
   more:[{label:'Umbenennen …',off:!one||!jdOnly,fn:async()=>{const a=await ask({title:'Umbenennen',input:one.data.name,ok:'Umbenennen'});if(a?.input.trim())act('Umbenennen',jd(base+(one.pkg?'/renamePackage':'/renameLink'),one.data.uuid,a.input.trim()))}},{label:'Entpack-Passwort …',off:!jdOnly,fn:async()=>{const a=await ask({title:'Entpack-Passwort',text:'Wird in die Passwortliste aufgenommen.',input:'',ok:'Speichern'});if(a?.input){await act('Passwort',jd('/extraction/addArchivePassword',a.input));log('Entpack-Passwort gespeichert.')}}},{label:'Online-Status prüfen',off:!jdOnly,fn:()=>act('Prüfen',jd(base+'/startOnlineStatusCheck',l,p))}]
  }
@@ -1343,6 +1345,6 @@ function scriptFile([name,text]){
  try{const d=JSON.parse(text);for(const x of Array.isArray(d)?d:d.scripts||[d])if(x&&typeof x.script==='string')add.push({...STARTER,...x,id:Date.now()+add.length})}catch{add=[{...STARTER,name:name.replace(/\.\w+$/,''),script:text,id:Date.now()}]}
  if(!add.length)return log(name+' enthält kein Skript.');scripts.push(...add);scriptAt=scripts.length-1;scriptSave(many(add.length,'Skript','Skripte')+' aus '+name+' geladen.')
 }
-log('deMule v0.6.5. Der Esel ist zurück!')
+log('deMule v0.6.6. Der Esel ist zurück!')
 send('load')
 
