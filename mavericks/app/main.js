@@ -268,7 +268,6 @@ const actions={
  load(){
   const saved={settings:prefs.settings||'{}'};for(const n of STORES){const t=text(storeFile(n));if(t)saved[n]=t}
   js('restore',saved);js('blockerState',{lists:1,text:prefs.blocker===false?'Werbeblocker ist aus.':'Werbeblocker ist scharf (uBlock Origin).'});motor.start()
-  const h=path.join(__dirname,'pruefung.js');if(fs.existsSync(h))require(h)({win,app,RES,browser,order,seen})
  },
  save(d){pref('settings',d.settings||'{}')},
  async jd(d){let a;try{a=JSON.parse(d.params||'[]')}catch(e){return js('jdReply',[d.id,false,'Ungültige Anfrage'])}try{const [ok,t]=await motor.get(d.path||'',a);js('jdReply',[d.id,ok,t])}catch(e){js('jdReply',[d.id,false,e.message])}},
@@ -317,6 +316,7 @@ function show(){
  win=new BrowserWindow({width:1024,height:738,minWidth:856,minHeight:440,frame:false,show:false,title:'deMule',backgroundColor:'#ece9d8',webPreferences:{nodeIntegration:false,contextIsolation:false,preload:path.join(__dirname,'preload.js'),backgroundThrottling:false}})
  win.on('close',e=>{if(!closing){e.preventDefault();quit()}})
  win.webContents.on('will-navigate',e=>e.preventDefault());win.webContents.on('new-window',e=>e.preventDefault())
+ const h=path.join(__dirname,'pruefung.js');if(fs.existsSync(h))require(h)({win,app})
  win.loadFile(path.join(__dirname,'index.html'),{query:{style:prefs.frame||'xp'}})
  const logo=path.join(RES,'logo.png');if(!fs.existsSync(logo)){win.show();return}
  const s=require('electron').nativeImage.createFromPath(logo).getSize(),h=Math.round(330*s.height/s.width)
