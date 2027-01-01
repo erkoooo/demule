@@ -2,6 +2,7 @@
 # Ganze Mavericks-App auf dem Bau-Mac prüfen
 set -u
 cd "$(dirname "$0")/.."; mkdir -p out; A=$PWD/alt/test.app; rm -rf "$A"; cp -R alt/deMule.app "$A"; cp mavericks/pruefung.js "$A/Contents/Resources/app/"
+codesign --force --deep -s - "$A/Contents/Resources/Chromium.app" 2>&1 | tail -2 # nur hier nötig: neue Macs starten nichts mit veränderter Signatur
 R="$A/Contents/Resources"; D="$HOME/Downloads/demule"; mkdir -p "$D"
 "$R/java/bin/java" -version 2>&1 | head -1; "$R/python/bin/python3.11" -I "$R/yt-dlp" --version; "$R/werkzeuge/qjs" -e 'console.log("QuickJS läuft",[1,2].at(-1))'
 "$R/python/bin/python3.11" -I "$R/yt-dlp" --js-runtimes "quickjs:$R/werkzeuge/qjs" -v --simulate https://www.youtube.com/watch?v=dHbqvXZoWeM 2>&1 | grep -E 'JS runtimes|exe versions|Optional|Python|ERROR|challenge' | cut -c1-300
@@ -21,8 +22,8 @@ rm -rf "$HOME/Library/Application Support/demule"
 [ "$E" ] || { echo "FEHLER: kein Electron läuft hier"; kill $SRV; exit 1; }
 # Das Fenster mit eingebautem Browser auf einem echten Mac
 pip3 install -q --break-system-packages websocket-client 2>&1 | tail -1
-mv "$R/app/pruefung.js" alt/; DEMULE_STILL=1 DEMULE_CHROMIUM_ARGS="--remote-debugging-port=9333 --remote-allow-origins=* --enable-logging=stderr" "$E" "$R/app" > out/fenster.log 2>&1 & B=$!
-python3 mavericks/test-fenster.py; sleep 4; kill -0 $B 2>/dev/null && { echo "FEHLER Fenster beendet sich nicht"; kill -9 $B; }; pkill -9 -f Chromium.app; pkill -9 -f JDownloader.jar; sleep 1; mv alt/pruefung.js "$R/app/"; mv "$R/fenster" alt/fenster-weg
+mv "$R/app/pruefung.js" alt/; DEMULE_STILL=1 DEMULE_CHROMIUM_ARGS="--remote-debugging-port=9333 --remote-allow-origins=* --enable-logging --v=0" "$E" "$R/app" > out/fenster.log 2>&1 & B=$!
+python3 mavericks/test-fenster.py; cp "$HOME/Library/Application Support/demule/browser/deMule/chrome_debug.log" out/ 2>/dev/null; screencapture -x out/fenster-ende.png; ps ax -o command | grep -i 'chromium' | grep -vE 'type=|grep' | cut -c1-300; "$R/Chromium.app/Contents/MacOS/Chromium" --version; sleep 4; kill -0 $B 2>/dev/null && { echo "FEHLER Fenster beendet sich nicht"; kill -9 $B; }; pkill -9 -f Chromium.app; pkill -9 -f JDownloader.jar; sleep 1; mv alt/pruefung.js "$R/app/"; mv "$R/fenster" alt/fenster-weg
 for P in 1 2; do
   DEMULE_TEST="const PROBE=null,PHASE=$P,DLC='$(base64 < test/test.dlc | tr -d '\n')';$JS" "$E" "$R/app" > out/app$P.log 2>&1 & B=$!
   T=$(date +%s); sleep 1.8; screencapture -x out/start$P.png
