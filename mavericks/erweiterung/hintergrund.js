@@ -30,7 +30,7 @@ if(DEMULE.wer==='yt'){
  window.befehl=c=>{
   const id=Number(c.tab)
   if(c.cmd==='new')chrome.windows.getAll({windowTypes:['normal']},w=>w.length?chrome.tabs.create({url:c.url},t=>{if(t)vorne(t.windowId)}):chrome.windows.create({url:c.url,focused:true}))
-  else if(c.cmd==='go')tab(t=>{chrome.tabs.update(t.id,{url:c.url});vorne(t.windowId)})
+  else if(c.cmd==='go')tab(t=>{chrome.tabs.update(t.id,{url:c.url},()=>{const e=chrome.runtime.lastError;if(e){sage({fehler:'go: '+e.message});chrome.tabs.create({url:c.url})}});vorne(t.windowId)})
   else if(c.cmd==='select')chrome.tabs.update(id,{active:true},t=>{if(t)vorne(t.windowId)})
   else if(c.cmd==='close')chrome.tabs.remove(id,()=>void chrome.runtime.lastError)
   else if(c.cmd==='focus')tab(t=>vorne(t.windowId))
@@ -39,5 +39,10 @@ if(DEMULE.wer==='yt'){
   else if(c.cmd==='stop')tab(t=>chrome.tabs.executeScript(t.id,{code:'window.stop()'},()=>void chrome.runtime.lastError))
  }
 }
-// Aufträge von deMule abholen
-;(async()=>{for(let n=0;;){try{const r=await fetch(B,{headers:H});if(r.status!==200)throw 0;n=0;for(const c of await r.json())if(window.befehl)befehl(c)}catch(e){if(++n>40)break;await warte(500)}}})()
+// Aufträge von deMule abholen. Jeder wird bestätigt, damit keiner verloren geht.
+;(async()=>{let fertig=0;for(let n=0;;){
+ const halt=new AbortController(),uhr=setTimeout(()=>halt.abort(),30000)
+ try{const r=await fetch(B,{headers:{...H,'X-Fertig':String(fertig)},signal:halt.signal,cache:'no-store'});if(r.status!==200)throw 0;const l=await r.json();n=0
+  for(const c of l)if(c.id>fertig){fertig=c.id;if(window.befehl)try{befehl(c)}catch(e){sage({fehler:c.cmd+': '+e.message})}}
+ }catch(e){if(++n>40)break;await warte(500)}finally{clearTimeout(uhr)}
+}})()

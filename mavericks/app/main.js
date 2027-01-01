@@ -13,6 +13,7 @@ const text=p=>{try{return fs.readFileSync(p,'utf8')}catch(e){return null}}
 const nfc=s=>s.normalize('NFC')
 app.setPath('userData',path.join(BASE,'fenster'))
 app.commandLine.appendSwitch('disable-http-cache')
+app.disableHardwareAcceleration() // schlichte Oberfläche, alte Grafikkarten: so zeichnet es überall gleich
 
 // ---- Einstellungen der App selbst
 const PREFS=path.join(BASE,'einstellungen.json');let prefs={};try{prefs=JSON.parse(text(PREFS))||{}}catch(e){}
@@ -101,19 +102,22 @@ const engine=(state,t)=>js('engine',[state,t])
 // ---- Browser: Chromium Legacy in eigenen Fenstern. Eine kleine Erweiterung verbindet ihn mit deMule.
 const TOKEN=crypto.randomBytes(24).toString('hex'),CHROMIUM=process.env.DEMULE_CHROMIUM||path.join(RES,'Chromium.app/Contents/MacOS/Chromium')
 const lines={web:[],yt:[]},waiting={web:null,yt:null},seen={web:0,yt:0};let bridgePort=0
-function order(who,cmd){lines[who].push(cmd);flush(who)}
-function flush(who){const r=waiting[who];if(!r||!lines[who].length)return;waiting[who]=null;r.end(JSON.stringify(lines[who].splice(0)))}
+let orderId=0
+// Aufträge bleiben liegen, bis die Erweiterung sie bestätigt hat
+function order(who,cmd){lines[who].push(Object.assign({id:++orderId},cmd));flush(who)}
+function flush(who){const r=waiting[who];if(!r||!lines[who].length)return;waiting[who]=null;r.end(JSON.stringify(lines[who]))}
 const bridge=http.createServer((q,r)=>{
  const who=q.headers['x-wer']==='yt'?'yt':'web'
  if(q.headers['x-demule']!==TOKEN||q.headers.host!=='127.0.0.1:'+bridgePort){r.statusCode=403;return r.end()}
  seen[who]=Date.now();r.setHeader('Content-Type','application/json')
- if(q.method==='GET'){if(waiting[who])waiting[who].end('[]');waiting[who]=r;q.on('close',()=>{if(waiting[who]===r)waiting[who]=null});setTimeout(()=>{if(waiting[who]===r){waiting[who]=null;r.end('[]')}},20000);return flush(who)}
+ if(q.method==='GET'){const done=Number(q.headers['x-fertig'])||0;lines[who]=lines[who].filter(c=>c.id>done);if(waiting[who])waiting[who].end('[]');waiting[who]=r;q.on('close',()=>{if(waiting[who]===r)waiting[who]=null});setTimeout(()=>{if(waiting[who]===r){waiting[who]=null;r.end('[]')}},20000);return flush(who)}
  const parts=[];let n=0;q.on('data',d=>{n+=d.length;if(n>3e7)q.destroy();else parts.push(d)})
  q.on('end',()=>{r.end('[]');let m;try{m=JSON.parse(Buffer.concat(parts).toString())}catch(e){return}hear(who,m)})
 })
 function hear(who,m){
  if(who==='yt'){if(m.kekse)youtube.cookies(m.kekse);return}
- if(m.state){if(browser.process)js('webState',m.state)}
+ if(m.fehler)say('Browser: '+String(m.fehler).slice(0,200))
+ else if(m.state){if(browser.process)js('webState',m.state)}
  else if(m.file&&/^https?:/.test(m.file))js('webFile',m.file)
  else if(m.container)js('container',[String(m.container[0]),String(m.container[1])])
  else if(m.note)js('webNote',String(m.note))
@@ -134,7 +138,7 @@ const browser={
  process:null,url:'',
  open(url){
   if(this.process)return order('web',{cmd:'new',url})
-  lines.web.length=0
+  lines.web=[]
   const p=chromium(WEBDIR,'web',['--window-size=1120,780',url]);this.process=p
   js('webNote','Der Browser startet …')
   const end=()=>{if(this.process===p){this.process=null;js('webState',{active:'',tabs:[]})}}

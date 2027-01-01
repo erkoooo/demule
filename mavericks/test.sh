@@ -8,20 +8,10 @@ R="$A/Contents/Resources"; D="$HOME/Downloads/demule"; mkdir -p "$D"
 "$R/werkzeuge/ffmpeg" -v error -y -f s16le -ar 44100 -ac 1 -i <(head -c 264600 /dev/urandom) "$D/probe.mp3"; cp "$D/probe.mp3" "$D/eins.mp3"; cp "$D/probe.mp3" "$D/zwei.mp3"
 python3 test/server.py > out/server.log 2>&1 & SRV=$!
 JS=$(NODE_PATH=alt/node_modules node -e 'process.stdout.write(require("esbuild").transformSync(require("fs").readFileSync("test/selftest.js","utf8"),{target:"chrome66",charset:"utf8"}).code)')
-# Das Fenster von Electron 3 stürzt auf neuen Macs ab (gemacht ist es für 10.9). Ist es wirklich nur das neue macOS?
-"$A/Contents/MacOS/deMule" > out/probe.log 2>&1 & B=$!; sleep 9; kill -9 $B; sleep 8
-ls -t "$HOME/Library/Logs/DiagnosticReports" | head -8
-mkdir -p alt/e3; ditto -xk alt/electron.zip alt/e3; DEMULE_RES="$R" alt/e3/Electron.app/Contents/MacOS/Electron "$R/app" > out/probe3.log 2>&1 & B=$!; sleep 8; kill -9 $B; echo "Unverändertes Electron 3: $(head -5 out/probe3.log | cut -c1-200 | tr '\n' '~')"
-for c in $(ls -t "$HOME/Library/Logs/DiagnosticReports"/*.ips 2>/dev/null | grep -iE 'demule|electron' | head -1); do python3 - "$c" <<"P"
-import json,sys
-t=open(sys.argv[1]).read().split('\n',1);d=json.loads(t[1]);print('Absturz',d.get('procName'),d.get('exception'),d.get('termination'),d.get('asi'))
-th=d['threads'][d.get('faultingThread',0)]
-for f in th['frames'][:22]:print('  ',d['usedImages'][f['imageIndex']].get('name'),f.get('symbol'),f.get('imageOffset'))
-P
-done
+# Das Fenster von Electron 3 stürzt auf macOS 15 immer ab, auch unverändert (geprüft 1.1.2027)
 # Für den Rest der Prüfung dieselbe App in einem jüngeren Electron, das hier läuft
 export DEMULE_RES="$R"; E=""
-for v in 4.2.12 5.0.13 7.3.3 8.5.5; do
+for v in 4.2.12; do
   mkdir -p alt/e$v; curl -fsSL https://github.com/electron/electron/releases/download/v$v/electron-v$v-darwin-x64.zip -o alt/e.zip && ditto -xk alt/e.zip alt/e$v
   rm -rf "$HOME/Library/Application Support/demule"; "alt/e$v/Electron.app/Contents/MacOS/Electron" "$R/app" > out/probe-$v.log 2>&1 & B=$!; for i in $(seq 30); do sleep 0.5; grep -q geladen out/probe-$v.log && break; done
   echo "Electron $v: $(grep -v '^$' out/probe-$v.log | head -5 | cut -c1-200 | tr '\n' '~')"; kill -9 $B; sleep 1; pkill -9 -f JDownloader.jar
