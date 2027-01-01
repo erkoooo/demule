@@ -107,7 +107,9 @@ import UniformTypeIdentifiers
  var text="# Netscape HTTP Cookie File\n"
  for c in all{
  let dot=c.domain.hasPrefix(".")
- text+=(c.isHTTPOnly ? "#HttpOnly_":"")+c.domain+"\t"+(dot ? "TRUE":"FALSE")+"\t"+c.path+"\t"+(c.isSecure ? "TRUE":"FALSE")+"\t"+String(Int(c.expiresDate?.timeIntervalSince1970 ?? 0))+"\t"+c.name+"\t"+c.value+"\n"
+ let expires=String(Int(c.expiresDate?.timeIntervalSince1970 ?? 0)),name:String=(c.isHTTPOnly ? "#HttpOnly_":"")+c.domain
+ let parts:[String]=[name,dot ? "TRUE":"FALSE",c.path,c.isSecure ? "TRUE":"FALSE",expires,c.name,c.value]
+ text+=parts.joined(separator:"\t")+"\n"
  }
  let u=fm.temporaryDirectory.appendingPathComponent("demule-"+UUID().uuidString)
  return fm.createFile(atPath:u.path,contents:Data(text.utf8),attributes:[.posixPermissions:0o600]) ? u:nil
