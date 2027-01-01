@@ -2,8 +2,8 @@
 # FFmpeg und QuickJS aus den Originalquellen direkt gegen das 10.9-SDK bauen
 set -eu
 SDK=$1; ZIEL=$2; HIER=$(cd "$(dirname "$0")" && pwd)
-mkdir -p "$ZIEL" bau; cd bau
-F="-arch x86_64 -mmacosx-version-min=10.9 -isysroot $SDK"
+ZIEL=$(mkdir -p "$ZIEL"; cd "$ZIEL"; pwd); mkdir -p bau; cd bau
+F="-Dstatic_assert=_Static_assert -arch x86_64 -mmacosx-version-min=10.9 -isysroot $SDK"
 command -v nasm >/dev/null || brew install -q nasm
 P=$PWD/fertig
 [ -d lame-3.100 ] || curl -fsSL --retry 3 https://downloads.sourceforge.net/project/lame/lame/3.100/lame-3.100.tar.gz | tar xz

@@ -1,0 +1,3 @@
+{"manifest_version":2,"name":"deMule","version":"1.0","description":"Verbindet den Browser mit deMule.",
+"permissions":["tabs","cookies","downloads","background","<all_urls>"],
+"background":{"scripts":["config.js","hintergrund.js"],"persistent":true}}

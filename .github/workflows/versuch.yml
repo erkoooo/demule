@@ -17,13 +17,6 @@ jobs:
           P="python3 $GITHUB_WORKSPACE/mavericks/pruefen.py $S"
           (bash $GITHUB_WORKSPACE/mavericks/werkzeuge.sh $S /tmp/t/werk); echo "== Werkzeuge"; $P werk
           werk/ffmpeg -v error -y -f lavfi -i sine=440:d=2 x.mp3 && werk/ffprobe -v error -show_entries format=duration,format_name x.mp3; echo 'console.log("qjs läuft",[1,2].at(-1))' > x.js; werk/qjs x.js; werk/qjs --version
-          for v in 11 17; do curl -s "https://api.azul.com/metadata/v1/zulu/packages/?java_version=$v&os=macos&arch=x64&archive_type=tar.gz&java_package_type=jre&javafx_bundled=false&release_status=ga&page_size=200" | python3 -c '
-          import json,sys
-          seen=set()
-          for r in json.load(sys.stdin):
-            v=".".join(map(str,r["java_version"]))
-            if v not in seen and "crac" not in r["name"]:seen.add(v);print(v,r["download_url"])'; done > zulu.txt; wc -l zulu.txt; head -3 zulu.txt
-          while read -r v u; do rm -rf z z.tgz; mkdir z; curl -fsSL "$u" -o z.tgz && tar xzf z.tgz -C z 2>/dev/null || continue; echo "== Zulu $v $(basename $u)"; $P z | cut -c1-300 | awk '/libawt.dyl|libjvm|libnet|bin.java |auff|Ordnung/' | head -5; done < zulu.txt
           du -sh *
       - if: always()
         run: |

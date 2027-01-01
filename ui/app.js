@@ -913,7 +913,9 @@ function webPaint(){
  if(web.tabs.length<5){const n=el('button','+');n.title='Neuer Tab';n.onclick=()=>send('web',{cmd:'new',url:settings.home});$('tabs').append(n)}
  const t=current();$('wback').disabled=!t?.back;$('wnext').disabled=!t?.forward;$('wload').textContent=t?.loading?'✕':'↻'
  if(document.activeElement!==$('address'))$('address').value=t?.url||''
- if(!t)$('hole').textContent='Kein Tab offen.';syncWeb()
+ if(!t)$('hole').textContent='Kein Tab offen.'
+ else if(window.externBrowser){const b=el('button','Browser nach vorn holen');b.onclick=()=>send('web',{cmd:'focus'});$('hole').replaceChildren(el('p','Die Seiten laufen in einem eigenen Fenster mit Werbeblocker. Downloads und Click’n’Load landen hier im Linksammler.'),b)}
+ syncWeb()
 }
 function syncWeb(){
  const h=$('hole'),on=page===4&&h&&web.tabs.length&&$('ctx').hidden&&!$('dlg').open&&!$('ask').open,q=on?h.getBoundingClientRect():{x:0,y:0,width:0,height:0}
