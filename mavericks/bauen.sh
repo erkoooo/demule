@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 SDK=$1; ALT=$PWD/alt; mkdir -p "$ALT"; G=https://github.com
 holen(){ [ -e "$ALT/$2" ] || { curl -fsSL --retry 3 "$1" -o "$ALT/$2.teil"; mv "$ALT/$2.teil" "$ALT/$2"; }; }
 python3 assemble.py
-[ -d alt/node_modules ] || npm --prefix alt install --silent --no-audit esbuild@0.25 postcss@8
+[ -d alt/node_modules ] || npm --prefix alt install --silent --no-audit esbuild@0.25 postcss@8 @ghostery/adblocker@2.20.7
 export NODE_PATH=$ALT/node_modules
 A="alt/deMule.app"; R="$A/Contents/Resources"; rm -rf "$A" alt/el; mkdir -p alt/el
 # Fenster
@@ -25,6 +25,9 @@ holen $G/blueboxd/chromium-legacy/releases/download/stable/124.0.6367.207.1.tar.
 mkdir -p alt/cr; tar xJf alt/chromium.tar.xz -C alt/cr; cp -R alt/cr/*/Chromium.app "$R/"
 find "$R/Chromium.app" -name '*.lproj' ! -name 'de.lproj' ! -name 'en.lproj' ! -name 'en_US.lproj' ! -name 'tr.lproj' -prune -exec rm -rf {} +
 holen $G/gorhill/uBlock/releases/download/1.78.2/uBlock0_1.78.2.chromium.zip ublock.zip; ditto -xk alt/ublock.zip "$R/"; ls -d "$R/uBlock0.chromium"
+# Fenster mit eingebautem Browser; Chromium gehört dabei zu deMule und zeigt kein eigenes Symbol
+MODULE=$ALT node mavericks/fenster-bauen.mjs index.html "$R/uBlock0.chromium" "$R/fenster" logo.png
+Q="$R/Chromium.app/Contents/Info.plist"; /usr/libexec/PlistBuddy -c "Set :CFBundleName deMule" -c "Set :CFBundleDisplayName deMule" -c "Add :LSUIElement bool true" "$Q"; cp demule.icns "$R/Chromium.app/Contents/Resources/app.icns"
 # Java: letzte offizielle Fassung, die 10.9 noch kennt, mit aktuellen Zertifikaten
 holen https://cdn.azul.com/zulu/bin/zulu11.56.19-ca-jdk11.0.15-macosx_x64.tar.gz java.tgz
 holen https://cdn.azul.com/zulu/bin/zulu11.92.201-ca-jdk11.0.33.1-macosx_x64.tar.gz javaneu.tgz

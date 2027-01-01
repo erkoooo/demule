@@ -19,6 +19,10 @@ for v in 4.2.12; do
 done
 rm -rf "$HOME/Library/Application Support/demule"
 [ "$E" ] || { echo "FEHLER: kein Electron läuft hier"; kill $SRV; exit 1; }
+# Das Fenster mit eingebautem Browser auf einem echten Mac
+pip3 install -q --break-system-packages websocket-client 2>&1 | tail -1
+mv "$R/app/pruefung.js" alt/; DEMULE_STILL=1 DEMULE_CHROMIUM_ARGS="--remote-debugging-port=9333 --remote-allow-origins=* --enable-logging=stderr" "$E" "$R/app" > out/fenster.log 2>&1 & B=$!
+python3 mavericks/test-fenster.py; sleep 4; kill -0 $B 2>/dev/null && { echo "FEHLER Fenster beendet sich nicht"; kill -9 $B; }; pkill -9 -f Chromium.app; pkill -9 -f JDownloader.jar; sleep 1; mv alt/pruefung.js "$R/app/"; mv "$R/fenster" alt/fenster-weg
 for P in 1 2; do
   DEMULE_TEST="const PROBE=null,PHASE=$P,DLC='$(base64 < test/test.dlc | tr -d '\n')';$JS" "$E" "$R/app" > out/app$P.log 2>&1 & B=$!
   T=$(date +%s); sleep 1.8; screencapture -x out/start$P.png
