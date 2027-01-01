@@ -12,6 +12,7 @@ JS=$(NODE_PATH=alt/node_modules node -e 'process.stdout.write(require("esbuild")
 # Das Fenster von Electron 3 stürzt auf macOS 15 immer ab, auch unverändert (geprüft 1.1.2027)
 # Für den Rest der Prüfung dieselbe App in einem jüngeren Electron, das hier läuft
 export DEMULE_RES="$R"; E=""
+mv "$R/fenster" alt/fenster-weg
 for v in 4.2.12; do
   mkdir -p alt/e$v; curl -fsSL https://github.com/electron/electron/releases/download/v$v/electron-v$v-darwin-x64.zip -o alt/e.zip && ditto -xk alt/e.zip alt/e$v
   rm -rf "$HOME/Library/Application Support/demule"; "alt/e$v/Electron.app/Contents/MacOS/Electron" "$R/app" > out/probe-$v.log 2>&1 & B=$!; for i in $(seq 30); do sleep 0.5; grep -q geladen out/probe-$v.log && break; done
@@ -22,7 +23,7 @@ rm -rf "$HOME/Library/Application Support/demule"
 [ "$E" ] || { echo "FEHLER: kein Electron läuft hier"; kill $SRV; exit 1; }
 # Das Fenster mit eingebautem Browser auf einem echten Mac
 pip3 install -q --break-system-packages websocket-client 2>&1 | tail -1
-mv "$R/app/pruefung.js" alt/; DEMULE_STILL=1 DEMULE_CHROMIUM_ARGS="--remote-debugging-port=9333 --remote-allow-origins=* --enable-logging --v=0" "$E" "$R/app" > out/fenster.log 2>&1 & B=$!
+mv alt/fenster-weg "$R/fenster"; mv "$R/app/pruefung.js" alt/; DEMULE_STILL=1 DEMULE_CHROMIUM_ARGS="--remote-debugging-port=9333 --remote-allow-origins=* --enable-logging --v=0" "$E" "$R/app" > out/fenster.log 2>&1 & B=$!
 python3 mavericks/test-fenster.py; cp "$HOME/Library/Application Support/demule/browser/deMule/chrome_debug.log" out/ 2>/dev/null; screencapture -x out/fenster-ende.png; ps ax -o command | grep -i 'chromium' | grep -vE 'type=|grep' | cut -c1-300; "$R/Chromium.app/Contents/MacOS/Chromium" --version; sleep 4; kill -0 $B 2>/dev/null && { echo "FEHLER Fenster beendet sich nicht"; kill -9 $B; }; pkill -9 -f Chromium.app; pkill -9 -f JDownloader.jar; sleep 1; mv alt/pruefung.js "$R/app/"; mv "$R/fenster" alt/fenster-weg
 for P in 1 2; do
   DEMULE_TEST="const PROBE=null,PHASE=$P,DLC='$(base64 < test/test.dlc | tr -d '\n')';$JS" "$E" "$R/app" > out/app$P.log 2>&1 & B=$!
