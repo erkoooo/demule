@@ -988,11 +988,11 @@ async function tagSearch(info,wide){
  const asks=[parts.length>1?parts.slice(0,2).join(' '):channel+' '+title];if(parts.length>1&&wide)asks.push(channel+' '+parts.at(-1));if(wide||parts.length<2)asks.push(title)
  if(isTopic(info))asks.unshift(channel+' '+title)
  const store=/[ğşıİçĞŞ]/.test(title+channel)?'TR':'DE',stores=wide?[store,store==='TR'?'DE':'TR','US']:[store]
- const add=c=>{if(c.title&&c.artist)list.push({...c,...tagScore(c,x)})}
+ const frage=plainWords(title+' '+channel),add=c=>{if(c.title&&c.artist&&!nachbau(c,frage))list.push({...c,...tagScore(c,x)})}
  const best=()=>list.sort((a,b)=>b.s-a.s)[0]
  for(const q of [...new Set(asks)]){
   const d=await fetchJson('https://api.deezer.com/search?limit=15&q='+encodeURIComponent(q))
-  for(const t of d?.data||[])add({from:'Deezer',id:t.id,title:t.title,artist:t.artist?.name||'',album:t.album?.title||'',albumId:t.album?.id,duration:t.duration,cover:(t.album?.cover_xl||'').replace('1000x1000','1400x1400')})
+  for(const t of d?.data||[])add({from:'Deezer',id:t.id,rank:t.rank||0,title:t.title,artist:t.artist?.name||'',album:t.album?.title||'',albumId:t.album?.id,duration:t.duration,cover:(t.album?.cover_xl||'').replace('1000x1000','1400x1400')})
   if(!wide&&best()?.sure)break
  }
  for(const c of stores)for(const q of wide?[...new Set(asks)].slice(0,2):asks.slice(0,1)){
@@ -1000,6 +1000,22 @@ async function tagSearch(info,wide){
   for(const t of d?.results||[])add({from:'Apple Music',title:t.trackName,artist:t.artistName||'',album:(t.collectionName||'').replace(/ - (Single|EP)$/,''),albumArtist:t.collectionArtistName||'',year:(t.releaseDate||'').slice(0,4),genre:t.primaryGenreName||'',track:t.trackNumber,tracks:t.trackCount,duration:Math.round((t.trackTimeMillis||0)/1000),cover:(t.artworkUrl100||'').replace('100x100bb','1500x1500bb')})
  }
  return list.sort((a,b)=>b.s-a.s)
+}
+// Nur Offizielles: keine Karaoke-, Cover- oder schneller/langsamer gedrehten Nachbauten, außer man sucht genau danach
+const NACHBAU=/karaoke|tribute|nightcore|sped ?up|speed ?up|slowed|reverb|\b8d\b|ringtone|klingelton|lullaby|type beat|mashup|workout|made famous|originally performed|im stil von|in the style|as performed|piano version|music box|backing track|\bcover(ed)?\b(?= (by|version)|\)|\]|$)|\bcovers\b|\b(kids|party) (version|tyme)/i
+const nachbau=(c,frage)=>[c.title,c.artist,c.album].some(t=>{const m=String(t||'').match(NACHBAU);return m&&!plainWords(m[0]).every(w=>frage.includes(w))})
+const ersterName=a=>plainWords(String(a||'').split(/,|&|;| feat\.?| ft\.?| x /i)[0])
+const liedKern=t=>plainWords(String(t||'').replace(/[\[(][^\])]*(feat|ft\.|with|remaster|version|mono|stereo|deluxe|explicit)[^\])]*[\])]/gi,' ').replace(/\s[-–]\s[^-–]*(remaster|version|mono|stereo)[^-–]*$/i,' ').replace(/\b(feat|ft)\b.*$/i,' '))
+// Für die Auswahl: echter Interpret zuerst, jedes Lied nur einmal, das Bekannteste oben
+function offizielle(list,text){
+ const q=plainWords(text),drin=w=>w.length>0&&w.every(k=>q.includes(k)),sonder=c=>SPECIAL.some(k=>plainWords(c.title+' '+c.album).includes(k)&&!q.includes(k))
+ const echt=list.filter(c=>drin(ersterName(c.artist)));let l=echt.length?echt:list
+ const rest=c=>{const a=echt.length?ersterName(c.artist):[],w=q.filter(k=>!a.includes(k)),t=plainWords(c.title);return w.length?w.filter(k=>t.includes(k)).length/w.length:1}
+ const top=Math.max(0,...l.map(rest));l=l.filter(c=>rest(c)>=Math.min(top,.99)-.01)
+ const wert=c=>(sonder(c)?0:4)+(compilation(c)?0:2)+(c.from==='Apple Music'?1:0),groups=new Map()
+ for(const c of l){const k=ersterName(c.artist).join('')+'|'+liedKern(c.title).join('')+(sonder(c)?'|'+plainWords(c.title).join(''):'');if(!groups.has(k))groups.set(k,[]);groups.get(k).push(c)}
+ const alle=[...groups.values()].map(g=>({apple:g.some(c=>c.from==='Apple Music'),c:g.sort((a,b)=>wert(b)-wert(a)||(a.year||'9999').localeCompare(b.year||'9999'))[0],rank:Math.max(...g.map(c=>c.rank||0)),both:new Set(g.map(c=>c.from)).size})),spitze=Math.max(0,...alle.map(x=>x.rank))
+ return alle.filter(x=>echt.length||x.apple||x.rank>=spitze*.1).sort((a,b)=>sonder(a.c)-sonder(b.c)||b.both-a.both||b.rank-a.rank||b.c.s-a.c.s).slice(0,8).map(x=>x.c)
 }
 // Unter gleich guten Treffern lieber das echte Album als ein Sampler, dann fehlende Angaben ergänzen
 async function tagFinish(c,list,wanted){
@@ -1267,8 +1283,8 @@ async function editorSearch(){
 }
 async function tagChoose(text,length){
  if(!text.trim())return;log('Suche nach passenden Liedern …')
- const list=await tagSearch({title:text.trim(),duration:length||0},true),had=new Set(),top=list.filter(o=>{const k=plainWords(o.artist+' '+o.title+' '+o.album).join();return !had.has(k)&&had.add(k)}).slice(0,20);if(!top.length){log('Nichts gefunden.',null,'bad');return}
- const c=await ask({title:'Welches Lied ist es?',choices:top.map((o,n)=>[n,o.artist+' – '+o.title+'  ·  '+o.album+(o.duration?'  ·  '+duration(o.duration):'')]),pick:0,ok:'Übernehmen'});return c&&tagFinish(top[+c.choice],list,top[+c.choice].album)
+ const list=await tagSearch({title:text.trim(),duration:length||0},true),top=offizielle(list,text);if(!top.length){eselSagt('Kein offizielles Lied gefunden.','Apple Music und Deezer kennen „'+text.trim()+'“ nicht. Schreib es als „Interpret - Titel“, dann findet der Esel mehr.');log('Kein offizielles Lied gefunden.',null,'bad');return}
+ const c=await ask({title:'Welches Lied ist es?',choices:top.map((o,n)=>[n,o.artist+' – '+o.title+(o.album&&o.album!==o.title?'  ·  '+o.album:'')+(o.year?'  ·  '+o.year:'')+(o.duration?'  ·  '+duration(o.duration):'')]),pick:0,ok:'Übernehmen'});return c&&tagFinish(top[+c.choice],list,top[+c.choice].album)
 }
 
 // ---- Statistik
@@ -1429,6 +1445,6 @@ function scriptFile([name,text]){
  try{const d=JSON.parse(text);for(const x of Array.isArray(d)?d:d.scripts||[d])if(x&&typeof x.script==='string')add.push({...STARTER,...x,id:Date.now()+add.length})}catch{add=[{...STARTER,name:name.replace(/\.\w+$/,''),script:text,id:Date.now()}]}
  if(!add.length)return log(name+' enthält kein Skript.');scripts.push(...add);scriptAt=scripts.length-1;scriptSave(many(add.length,'Skript','Skripte')+' aus '+name+' geladen.')
 }
-log('deMule v0.7.6. Der Esel ist zurück!')
+log('deMule v0.7.7. Der Esel ist zurück!')
 send('load')
 
