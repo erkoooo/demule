@@ -1,0 +1,25 @@
+name: Versuch JDownloader
+on:
+  push:
+    branches: [versuch-jdownloader]
+permissions:
+  contents: write
+jobs:
+  versuch:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Versuch
+        run: |
+          mkdir -p jd out
+          curl -fsSL -o jd/JDownloader.jar http://installer.jdownloader.org/JDownloader.jar
+          ls -la jd; ls -d ${JAVA_HOME_21_arm64:-keins}
+          python3 test/server.py > out/server.log 2>&1 &
+          JAVA="${JAVA_HOME_21_arm64:-$JAVA_HOME}/bin/java" python3 test/jd.py 2>&1 | tee out/versuch.log || true
+      - name: Ablegen
+        if: always()
+        run: |
+          rm -rf out/dl; cd out && git init -q -b versuch-ergebnis && git add -A
+          git -c user.name=demule -c user.email=demule@users.noreply.github.com commit -qm "Versuch ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" versuch-ergebnis
