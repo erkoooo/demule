@@ -4,3 +4,5 @@ dmg/
 index.html
 verify.swift
 .DS_Store
+selftest.app/
+out/

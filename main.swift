@@ -1,5 +1,6 @@
 import Cocoa
 import WebKit
+import Security
 import UniformTypeIdentifiers
 typealias Map = [String:Any]
 func valid(_ s:String)->URL? {
@@ -37,7 +38,10 @@ func snappyRequest(_ link:String,_ cookies:[HTTPCookie])->URLRequest{
 enum FrameStyle:String, CaseIterable {case xp, vista, platinum, aqua}
 final class Controller:NSObject,WKScriptMessageHandler,URLSessionDownloadDelegate,NSApplicationDelegate,WKNavigationDelegate,@unchecked Sendable {
  var click:ClickServer?
- var direct=[String:(URL,String)]()
+ var direct=[String:URL](), origin=[String:(URL,String)]()
+ var active=[String:UUID](), tasks=[String:URLSessionDownloadTask](), resumed=Set<String>(), sent=[String:Date]()
+ var apiKey="", quitting=false, activity:NSObjectProtocol?
+ let store=fm.urls(for:.applicationSupportDirectory,in:.userDomainMask)[0].appendingPathComponent("demule")
  var win:NSWindow!,view:WKWebView!,login:NSWindow?
  var jobs=[Int:String](), processes=[String:Process]()
  var folder=fm.urls(for:.downloadsDirectory,in:.userDomainMask)[0].appendingPathComponent("demule")
@@ -45,20 +49,39 @@ final class Controller:NSObject,WKScriptMessageHandler,URLSessionDownloadDelegat
  let cfg=URLSessionConfiguration.ephemeral
  cfg.httpCookieStorage=nil
  cfg.httpShouldSetCookies=false
- cfg.httpMaximumConnectionsPerHost=4
+ cfg.httpMaximumConnectionsPerHost=24
  return URLSession(configuration:cfg,delegate:self,delegateQueue:.main)
  }()
+ let pages:URLSession={let c=URLSessionConfiguration.ephemeral;c.httpMaximumConnectionsPerHost=3;return URLSession(configuration:c)}()
+ // Name nur, wenn der Server wirklich eine Datei schickt
+ func serverName(_ r:URLResponse)->String?{
+ guard let h=r as? HTTPURLResponse,(200...299).contains(h.statusCode),h.mimeType != "text/html",h.value(forHTTPHeaderField:"Content-Disposition") != nil else{return nil}
+ return h.suggestedFilename
+ }
  func applicationShouldTerminateAfterLastWindowClosed(_ sender:NSApplication)->Bool{true}
  func applicationShouldTerminate(_ sender:NSApplication)->NSApplication.TerminateReply{
- if jobs.isEmpty && processes.isEmpty {return .terminateNow}
- let alert=NSAlert();alert.messageText="Laufende Aufgaben abbrechen und demule beenden?"
+ if quitting {return .terminateLater}
+ if tasks.isEmpty && processes.isEmpty {return .terminateNow}
+ let alert=NSAlert();alert.messageText="demule beenden?"
+ alert.informativeText="Laufende Downloads werden angehalten und gehen beim nächsten Start weiter."
  alert.addButton(withTitle:"Weiterlaufen lassen");alert.addButton(withTitle:"Beenden")
- return alert.runModal() == .alertFirstButtonReturn ? .terminateCancel:.terminateNow
+ #if !SELFTEST
+ if alert.runModal() == .alertFirstButtonReturn {return .terminateCancel}
+ #endif
+ quitting=true
+ for id in Array(Set(tasks.keys).union(processes.keys)){halt(id,keep:true)}
+ DispatchQueue.main.asyncAfter(deadline:.now()+1.5){NSApp.reply(toApplicationShouldTerminate:true)}
+ return .terminateLater
  }
  func applicationWillTerminate(_ notification:Notification){for p in processes.values where p.isRunning {p.terminate()};session.invalidateAndCancel()}
+ @objc func selectAllRows(_ sender:Any?){
+ if let w=NSApp.keyWindow,w !== win {NSApp.sendAction(#selector(NSText.selectAll(_:)),to:nil,from:sender)}
+ else{view.evaluateJavaScript("selectEverything()")}
+ }
  func applicationDidFinishLaunching(_ n:Notification){
+ activity=ProcessInfo.processInfo.beginActivity(options:.userInitiatedAllowingIdleSystemSleep,reason:"Downloads")
  let menu=NSMenu()
- for (title,commands) in [("demule",[("Beenden","terminate:","q")]),("Bearbeiten",[("Rückgängig","undo:","z"),("Ausschneiden","cut:","x"),("Kopieren","copy:","c"),("Einfügen","paste:","v"),("Alles auswählen","selectAll:","a")])] {
+ for (title,commands) in [("demule",[("Beenden","terminate:","q")]),("Bearbeiten",[("Rückgängig","undo:","z"),("Ausschneiden","cut:","x"),("Kopieren","copy:","c"),("Einfügen","paste:","v"),("Alles auswählen","selectAllRows:","a")])] {
  let sub=NSMenu(title:title);menu.addItem(withTitle:title,action:nil,keyEquivalent:"").submenu=sub
  for (label,action,key) in commands{sub.addItem(withTitle:label,action:Selector(action),keyEquivalent:key)}
  }
@@ -72,8 +95,9 @@ final class Controller:NSObject,WKScriptMessageHandler,URLSessionDownloadDelegat
  view.loadHTMLString(html.replacingOccurrences(of:"<body class=\"frame\" data-style=\"xp\">",with:"<body class=\"frame\" data-style=\""+style.rawValue+"\">"),baseURL:nil)
  }
  func webView(_ webView:WKWebView,decidePolicyFor a:WKNavigationAction,decisionHandler:@escaping(WKNavigationActionPolicy)->Void){decisionHandler(a.request.url?.scheme=="about" ? .allow : .cancel)}
- func update(_ id:String,_ msg:String,_ pct:Double = -1,_ name:String="",_ size:Int64=0){
- let data=try! JSONSerialization.data(withJSONObject:[id,msg,pct,name,size] as [Any])
+ func update(_ id:String,_ msg:String,_ pct:Double = -1,_ name:String="",_ size:Int64=0,_ total:Int64=0){
+ if quitting {return}
+ let data=try! JSONSerialization.data(withJSONObject:[id,msg,pct,name,size,total] as [Any])
  view.evaluateJavaScript("receive.apply(null,"+String(decoding:data,as:UTF8.self)+")")
  }
  func userContentController(_ c:WKUserContentController,didReceive m:WKScriptMessage){
@@ -94,14 +118,47 @@ final class Controller:NSObject,WKScriptMessageHandler,URLSessionDownloadDelegat
  if let name=d["name"],!name.contains("/"),!name.hasPrefix("."){NSWorkspace.shared.activateFileViewerSelecting([folder.appendingPathComponent(name)])}
  case "drag":if let e=NSApp.currentEvent,e.type == .leftMouseDown {win.performDrag(with:e)}
  case "close":NSApp.terminate(nil)
- case "pause","resume","stop":
- session.getAllTasks { list in DispatchQueue.main.async {
- guard let t=list.first(where:{self.jobs[$0.taskIdentifier]==id}) else{return}
- if action=="stop" {self.jobs[t.taskIdentifier]=nil;self.direct[id]=nil;t.cancel();self.update(id,"Abgebrochen")}
- else if action=="pause" && t.state == .running {t.suspend();self.view.evaluateJavaScript("setPaused("+String(Int(id) ?? 0)+",true)")}
- else if action=="resume" && t.state == .suspended {t.resume();self.view.evaluateJavaScript("setPaused("+String(Int(id) ?? 0)+",false)")}
- }}
- if action=="stop",let p=processes[id],p.isRunning{p.terminate()}
+ case "load":
+ apiKey=Keychain.read()
+ js("restore",["state":(try? String(contentsOf:store.appendingPathComponent("liste.json"),encoding:.utf8)) ?? "","key":!apiKey.isEmpty] as [String:Any])
+ #if SELFTEST
+ if let code=ProcessInfo.processInfo.environment["DEMULE_TEST"]{view.evaluateJavaScript(code)}
+ #endif
+ case "save":
+ guard let text=d["state"] else{return}
+ do{
+ try fm.createDirectory(at:store,withIntermediateDirectories:true)
+ try Data(text.utf8).write(to:store.appendingPathComponent("liste.json"),options:.atomic)
+ }catch{update("","Liste konnte nicht gespeichert werden: "+error.localizedDescription)}
+ case "key":
+ let key=(d["key"] ?? "").trimmingCharacters(in:.whitespacesAndNewlines)
+ guard !key.contains(where:{$0.isNewline}) else{return update("","Ungültiger API-Key.")}
+ apiKey=key
+ if !Keychain.write(key){update("","Key gilt nur bis zum Beenden, der Schlüsselbund hat ihn nicht gespeichert.")}
+ js("keyStored",!key.isEmpty)
+ case "askremove":
+ let a=NSAlert();a.messageText="Aus der Liste entfernen?"
+ a.informativeText="Angefangene Downloads dabei: "+(d["count"] ?? "")+". Ihr Fortschritt geht verloren."
+ a.addButton(withTitle:"Entfernen");a.addButton(withTitle:"Abbrechen")
+ if a.runModal() == .alertFirstButtonReturn{view.evaluateJavaScript("removeNow()")}
+ case "name":
+ guard let u=valid(s) else{return}
+ Task { @MainActor in
+ var r=URLRequest(url:u);r.timeoutInterval=25
+ r.setValue("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",forHTTPHeaderField:"User-Agent")
+ var html=""
+ if let (bytes,res)=try? await pages.bytes(for:r){
+ if let n=serverName(res){js("setName",[id,n]);bytes.task.cancel();return}
+ if res.mimeType=="text/html"{
+ var data=Data()
+ do{for try await b in bytes{data.append(b);if data.count>=400_000{break}}}catch{}
+ html=String(decoding:data,as:UTF8.self)
+ }
+ bytes.task.cancel()
+ }
+ js("pageInfo",[id,html])
+ }
+ case "halt":halt(id,keep:d["keep"]=="1")
  case "min":win.miniaturize(nil)
  case "zoom":win.zoom(nil)
  case "folder":do{try fm.createDirectory(at:folder,withIntermediateDirectories:true);NSWorkspace.shared.open(folder)}catch{update("",error.localizedDescription)}
@@ -120,12 +177,10 @@ final class Controller:NSObject,WKScriptMessageHandler,URLSessionDownloadDelegat
  case "dlctext":dlc(d["text"] ?? "")
  case "start":
  guard let u=valid(s) else{return update(id,"Ungültige URL")}
- let key=d["key"] ?? ""
- switch d["mode"] ?? "" {
- case "Video":video(u,id)
- case "Multihoster":hoster(u,key,id,page:false)
- default:direct[id]=(u,key);download(u,id)
- }
+ origin[id]=(u,d["mode"] ?? "");active[id]=UUID()
+ if let file=resumeFile(id),let data=try? Data(contentsOf:file){
+ resumed.insert(id);begin(session.downloadTask(withResumeData:data),id)
+ }else{launch(id)}
  default:break
  }
  }
@@ -161,22 +216,54 @@ final class Controller:NSObject,WKScriptMessageHandler,URLSessionDownloadDelegat
  }catch{update("","DLC-Dienst dcrypt.it nicht erreichbar: "+error.localizedDescription)}
  }
  }
- func download(_ url:URL,_ id:String){
- let t=session.downloadTask(with:url);jobs[t.taskIdentifier]=id;t.resume();update(id,"Lädt …",0)
+ func resumeFile(_ id:String)->URL?{
+ guard !id.isEmpty,id.utf8.allSatisfy({$0>=48 && $0<=57}) else{return nil}
+ return store.appendingPathComponent("fortsetzen-"+id)
+ }
+ func keepResume(_ id:String,_ data:Data){
+ guard let file=resumeFile(id) else{return}
+ try? fm.createDirectory(at:store,withIntermediateDirectories:true)
+ try? data.write(to:file,options:.atomic)
+ }
+ func dropResume(_ id:String){if let file=resumeFile(id){try? fm.removeItem(at:file)}}
+ func launch(_ id:String){
+ guard let (u,mode)=origin[id] else{return}
+ switch mode {
+ case "Video":video(u,id)
+ case "Multihoster":hoster(u,id,page:false)
+ default:direct[id]=u;download(u,id)
+ }
+ }
+ func begin(_ t:URLSessionDownloadTask,_ id:String){
+ jobs[t.taskIdentifier]=id;tasks[id]=t;t.resume()
+ }
+ func download(_ url:URL,_ id:String){begin(session.downloadTask(with:url),id);update(id,"Lädt …",0)}
+ // keep: Fortschritt für später aufheben
+ func halt(_ id:String,keep:Bool){
+ active[id]=nil;direct[id]=nil;resumed.remove(id)
+ if let t=tasks.removeValue(forKey:id){
+ jobs[t.taskIdentifier]=nil
+ if keep{t.cancel(byProducingResumeData:{data in DispatchQueue.main.async{if let data,self.active[id]==nil{self.keepResume(id,data)}}})}
+ else{t.cancel()}
+ }
+ if !keep{dropResume(id)}
+ if let p=processes.removeValue(forKey:id),p.isRunning{p.terminate()}
  }
  func service(_ id:String,_ name:String){js("setService",[id,name])}
  // Hoster-Link: erst Deepbrid, dann LinkSnappy, je nachdem welches Konto da ist.
  // page: Art des Links unbekannt, darum am Ende noch als Videoseite versuchen.
- func hoster(_ u:URL,_ key:String,_ id:String,page:Bool){
+ func hoster(_ u:URL,_ id:String,page:Bool){
+ let turn=active[id]
  update(id,"Link wird angefordert",0)
  Task { @MainActor in
  let jar=await WKWebsiteDataStore.default().httpCookieStore.allCookies()
+ guard active[id]==turn else{return}
  let cookies=jar.filter{[".linksnappy.com","linksnappy.com"].contains($0.domain)}
  let text=u.absoluteString
  var errors=[String]()
- if !key.isEmpty,!key.contains(where:{$0.isNewline}) {
+ if !apiKey.isEmpty {
  service(id,"Deepbrid");update(id,"Deepbrid – Link wird angefordert",0)
- guard let e=await generate(text,deepbridRequest(text,key),"Deepbrid",id) else{return}
+ guard let e=await generate(text,deepbridRequest(text,apiKey),"Deepbrid",id) else{return}
  errors.append(e)
  }
  if !cookies.isEmpty {
@@ -188,14 +275,17 @@ final class Controller:NSObject,WKScriptMessageHandler,URLSessionDownloadDelegat
  update(id,errors.isEmpty ? "Kein Konto. Unter Servers Deepbrid-Key eintragen oder bei LinkSnappy anmelden.":errors.joined(separator:"  |  "))
  }
  }
- // nil = Download läuft, sonst Fehlertext
+ // nil = Download läuft oder wurde angehalten, sonst Fehlertext
  func generate(_ s:String,_ r:URLRequest,_ mode:String,_ id:String) async->String?{
+ let turn=active[id]
  do{
  let (data,res)=try await session.data(for:r)
+ guard active[id]==turn else{return nil}
  let status=(res as? HTTPURLResponse)?.statusCode ?? 0
  guard (200...299).contains(status) else{return mode+" – HTTP "+String(status)+" – Konto und Kontingent prüfen"}
  guard let obj=(try? JSONSerialization.jsonObject(with:data)) as? Map else{return mode+" – keine API-Antwort. Bitte neu anmelden."}
  let item=(obj["links"] as? [Map])?.first ?? obj
+ if let n=(item["filename"] as? String) ?? (item["file_name"] as? String),!n.isEmpty{js("setName",[id,n])}
  guard let target=link(item,excluding:s) else{
  let reason=(item["error"] as? String) ?? (item["message"] as? String) ?? "Kein Downloadlink. Konto und Hoster prüfen."
  return mode+" – "+String(reason.prefix(180))}
@@ -205,41 +295,62 @@ final class Controller:NSObject,WKScriptMessageHandler,URLSessionDownloadDelegat
  var ready=false
  for _ in 0..<120 {
  let (body,_)=try await session.data(for:cache)
+ guard active[id]==turn else{return nil}
  guard let root=try JSONSerialization.jsonObject(with:body) as? Map,let state=root["return"] as? Map,let progress=Int(String(describing:state["percent"] ?? "")) else{return "LinkSnappy – Serverstatus nicht verfügbar"}
  if progress>=100{ready=true;break}
  update(id,"LinkSnappy bereitet vor",Double(progress))
  try await Task.sleep(nanoseconds:5_000_000_000)
+ guard active[id]==turn else{return nil}
  }
  if !ready{return "LinkSnappy – Wartezeit überschritten"}
  }
  download(target,id)
  return nil
- }catch{return mode+" – "+error.localizedDescription}
+ }catch{return active[id]==turn ? mode+" – "+error.localizedDescription:nil}
  }
  func urlSession(_ session:URLSession,task:URLSessionTask,willPerformHTTPRedirection response:HTTPURLResponse,newRequest request:URLRequest,completionHandler:@escaping(URLRequest?)->Void){
  completionHandler(jobs[task.taskIdentifier] != nil && valid(request.url?.absoluteString ?? "") != nil ? request : nil)
  }
  func urlSession(_ session:URLSession,downloadTask t:URLSessionDownloadTask,didWriteData bytesWritten:Int64,totalBytesWritten n:Int64,totalBytesExpectedToWrite total:Int64){
- if t.state == .running,let id=jobs[t.taskIdentifier]{update(id,"Lädt …",total>0 ? min(99,100*Double(n)/Double(total)):0,"",n)}
+ guard let id=jobs[t.taskIdentifier] else{return}
+ let now=Date()
+ if let last=sent[id],now.timeIntervalSince(last)<0.3{return}
+ sent[id]=now
+ let name=t.response?.mimeType=="text/html" ? "":(t.response?.suggestedFilename ?? "")
+ update(id,"Lädt …",total>0 ? min(99.9,100*Double(n)/Double(total)):0,(name as NSString).lastPathComponent,n,max(0,total))
  }
  func urlSession(_ session:URLSession,downloadTask t:URLSessionDownloadTask,didFinishDownloadingTo location:URL){
  guard let id=jobs.removeValue(forKey:t.taskIdentifier) else{return}
+ tasks[id]=nil;dropResume(id)
+ let again=resumed.remove(id) != nil,page=direct.removeValue(forKey:id)
  guard let res=t.response as? HTTPURLResponse else{return update(id,"Keine HTTP-Antwort")}
- let first=direct.removeValue(forKey:id)
- if let (page,key)=first,res.mimeType=="text/html" || [401,403,429,503].contains(res.statusCode) {return hoster(page,key,id,page:true)}
- guard (200...299).contains(res.statusCode) else{return update(id,"HTTP "+String(res.statusCode)+" – Link prüfen")}
+ let status=res.statusCode
+ if again,!(200...299).contains(status) || res.mimeType=="text/html" {return launch(id)}
+ if let page,res.mimeType=="text/html" || [401,403,429,503].contains(status) {return hoster(page,id,page:true)}
+ guard (200...299).contains(status) else{return update(id,"HTTP "+String(status)+" – Link prüfen")}
  guard res.mimeType != "text/html",res.mimeType != "application/x-bittorrent" else{return update(id,"Webseite statt Datei von "+(res.url?.host ?? "?")+" erhalten.")}
- let name=res.suggestedFilename ?? "Download"
- let clean=(name as NSString).lastPathComponent
+ let clean=((res.suggestedFilename ?? "Download") as NSString).lastPathComponent
  guard !clean.hasPrefix("."),!clean.lowercased().hasSuffix(".torrent"),!clean.isEmpty else{return update(id,"Dateiname nicht erlaubt")}
  do{
  try fm.createDirectory(at:folder,withIntermediateDirectories:true)
  var target=folder.appendingPathComponent(clean)
  if fm.fileExists(atPath:target.path){target=folder.appendingPathComponent(UUID().uuidString.prefix(6)+"-"+clean)}
- try fm.moveItem(at:location,to:target);update(id,"Fertig",100,target.lastPathComponent,t.countOfBytesReceived)
+ try fm.moveItem(at:location,to:target)
+ let size=((try? fm.attributesOfItem(atPath:target.path)[.size]) as? NSNumber)?.int64Value ?? 0
+ active[id]=nil
+ update(id,"Fertig",100,target.lastPathComponent,size)
  }catch{update(id,error.localizedDescription)}
  }
- func urlSession(_ session:URLSession,task:URLSessionTask,didCompleteWithError error:Error?){if let id=jobs.removeValue(forKey:task.taskIdentifier){direct[id]=nil;update(id,error?.localizedDescription ?? "Download fehlgeschlagen")}}
+ func urlSession(_ session:URLSession,task:URLSessionTask,didCompleteWithError error:Error?){
+ guard let id=jobs.removeValue(forKey:task.taskIdentifier) else{return}
+ tasks[id]=nil;direct[id]=nil
+ let again=resumed.remove(id) != nil,e=error as NSError?
+ if let data=e?.userInfo[NSURLSessionDownloadTaskResumeData] as? Data{keepResume(id,data)}
+ else if again,![NSURLErrorNotConnectedToInternet,NSURLErrorTimedOut,NSURLErrorCannotFindHost,NSURLErrorCannotConnectToHost,NSURLErrorNetworkConnectionLost].contains(e?.code ?? 0){
+ dropResume(id);return launch(id)
+ }
+ update(id,error?.localizedDescription ?? "Download fehlgeschlagen")
+ }
  func js(_ fn:String,_ value:Any){
  guard let data=try? JSONSerialization.data(withJSONObject:[value]) else{return}
  view.evaluateJavaScript(fn+".apply(null,"+String(decoding:data,as:UTF8.self)+")")
@@ -295,7 +406,7 @@ final class Controller:NSObject,WKScriptMessageHandler,URLSessionDownloadDelegat
  if line.hasPrefix("DEMULE "){
  let parts=line.split(separator:" ")
  if parts.count>2,let n=Int64(parts[1]),let v=Double(parts[2].replacingOccurrences(of:"%",with:"")){
- DispatchQueue.main.async{self.update(id,"In Arbeit …",min(99,v),"",n)}
+ DispatchQueue.main.async{if self.processes[id]===p{self.update(id,"In Arbeit …",min(99,v),"",n)}}
  }
  }else if line.contains("ERROR") || line.contains("Error:") || last.isEmpty{last=line}
  }
@@ -306,6 +417,7 @@ final class Controller:NSObject,WKScriptMessageHandler,URLSessionDownloadDelegat
  let ok=p.terminationStatus==0
  let bytes=((try? fm.attributesOfItem(atPath:dir.appendingPathComponent(finalName).path)[.size]) as? NSNumber)?.int64Value ?? 0
  DispatchQueue.main.async{
+ guard self.processes[id]===p else{return}
  self.processes[id]=nil
  if id=="setup"{
  let note=ok ? "Einrichtung beendet. Status prüfen und Video erneut starten.":"Homebrew-Fehler: "+reason
@@ -331,6 +443,21 @@ final class Controller:NSObject,WKScriptMessageHandler,URLSessionDownloadDelegat
  func extract(_ u:URL,_ id:String){
  let dir=folder.appendingPathComponent(u.deletingPathExtension().lastPathComponent+"-"+UUID().uuidString.prefix(6))
  run("/usr/bin/tar",["-x","-k","--no-same-owner","--no-same-permissions","-f",u.path],dir,id,u.lastPathComponent)
+ }
+}
+enum Keychain {
+ static let item:[String:Any]=[kSecClass as String:kSecClassGenericPassword,kSecAttrService as String:"local.demule.classic",kSecAttrAccount as String:"deepbrid"]
+ static func read()->String{
+ var q=item;q[kSecReturnData as String]=true
+ var out:CFTypeRef?
+ guard SecItemCopyMatching(q as CFDictionary,&out)==errSecSuccess,let d=out as? Data else{return ""}
+ return String(decoding:d,as:UTF8.self)
+ }
+ static func write(_ key:String)->Bool{
+ let gone=SecItemDelete(item as CFDictionary)
+ if key.isEmpty{return gone==errSecSuccess || gone==errSecItemNotFound}
+ var q=item;q[kSecValueData as String]=Data(key.utf8);q[kSecAttrLabel as String]="demule – Deepbrid"
+ return SecItemAdd(q as CFDictionary,nil)==errSecSuccess
  }
 }
 class MainWindow:NSWindow {override var canBecomeKey:Bool{true};override var canBecomeMain:Bool{true}}

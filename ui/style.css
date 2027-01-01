@@ -104,3 +104,6 @@ nav:after{background:var(--edge) repeat-x}
 .frame[data-style=aqua] #titlebar:has(button:hover) .zoom:after{content:"+"}
 .sample[data-style=aqua] .chrome b{padding-left:32px}
 .sample[data-style=vista] .chrome b:before{display:none}
+
+#count{min-width:118px}.mini{margin-right:4px}#top button.ctl{min-width:0;padding:0 7px}#top button{white-space:nowrap}
+td:nth-child(7){text-align:right}#page input[type=checkbox]{width:auto;vertical-align:middle}#page fieldset select{width:70px}

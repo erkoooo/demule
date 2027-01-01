@@ -31,11 +31,5 @@ elem("links").value="";importLinks(["https://host.test/a","https://host.test/b"]
 elem("dlg").close();elem("links").value=""
 elem("key").value="";popup('Video');check(elem('dlg').open)
 popup('Konten');check(!elem('accounts').hidden)
-receive("1","Lädt …",42,"test.mp4",2048,"Video")
-setPaused(1,true);check(elem('active').textContent==='Aktiv 0')
-setPaused(1,false);check(elem('active').textContent==='Aktiv 1')
-receive("1","Fertig",100,"test.mp4",4096)
-clearDone();check(jobs.size===0)
-elem("links").value="[https://www.youtube.com/watch?v=mOaiVbDQfFA](https://www.youtube.com/watch?v=mOaiVbDQfFA)";beginJobs();check(sent[sent.length-1].mode==="Video"&&sent[sent.length-1].url==="https://www.youtube.com/watch?v=mOaiVbDQfFA"&&jobs.size===1)
 """)
 print("UI logic OK")
