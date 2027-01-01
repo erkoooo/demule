@@ -346,7 +346,7 @@ const downloads=new Tree($('downloads'),7,function(r,d){
  chunks(c[3].firstChild,r.pkg?d.kids:[d]);c[3].title=(r.pkg?packDone(d):done(d)).toFixed(1)+' %'
  set(c[4],r.pkg?(d.hosts||[]).join(', '):d.host||'')
  const allein=r.pkg&&d.kids.length===1?d.kids[0]:null,k=allein?kind(allein):r.pkg?'':kind(d)
- set(c[5],cleanStatus(d.status)||allein&&cleanStatus(allein.status)||(r.pkg&&!allein?(run?'Lädt …':''):{done:'Fertiggestellt',pause:'Pausiert',run:'Lädt …',wait:dlState==='RUNNING'?'Wartet':'Angehalten'}[k]||''))
+ set(c[5],cleanStatus(d.status)||allein&&cleanStatus(allein.status)||(r.pkg&&!allein?packText(d,run):{done:'Fertiggestellt',pause:'Pausiert',run:'Lädt …',wait:dlState==='RUNNING'||typeof (allein||d).uuid==='string'?'Wartet':'Angehalten'}[k]||''))
  set(c[6],run&&d.eta>0?duration(d.eta):'–')
 },downloadMenu);downloads.id='d'
 const ONLINE={ONLINE:'Online',OFFLINE:'Offline',TEMP_UNKNOWN:'Gerade nicht prüfbar',UNKNOWN:'Wird geprüft …'}
@@ -358,7 +358,10 @@ const grabber=new Tree($('grabbed'),5,function(r,d){
 
 // ---- Chunk-Balken wie bei eMule: schwarz = da, gelb = kommt gerade, blau = Quellen vorhanden
 // (je dunkler, desto mehr), rot = gerade keine Quelle. Gespielt, aber die Menge stimmt genau.
-function packDone(p){let a=0,b=0;for(const k of p.kids){const t=k.bytesTotal>0?k.bytesTotal:0;b+=t;a+=k.finished?t:Math.min(t,k.bytesLoaded||0)}return b?100*a/b:p.finished?100:0}
+// Bei YouTube ist die Größe vor dem Laden oft unbekannt: dann zählt die Datei so viel wie der Durchschnitt der anderen
+function packText(p,run){const n=p.kids.filter(k=>k.finished).length,m=p.kids.length;return n===m&&m?'Fertiggestellt':(run?'Lädt …  ':'')+n+' von '+m+' fertig'}
+function gewichte(kids){const da=kids.filter(k=>k.bytesTotal>0),m=da.length?da.reduce((n,k)=>n+k.bytesTotal,0)/da.length:1;return kids.map(k=>k.bytesTotal>0?k.bytesTotal:m)}
+function packDone(p){const g=gewichte(p.kids);let a=0,b=0;p.kids.forEach((k,i)=>{b+=g[i];a+=k.finished?g[i]:Math.min(g[i],k.bytesLoaded||0)});return b?100*a/b:p.finished?100:0}
 function dice(n){let t=(n+0x6D2B79F5)|0;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return ((t^t>>>14)>>>0)/4294967296}
 const orders=new Map()
 function seedOf(l){let h=7;for(const c of l.name)h=Math.imul(h,31)+c.charCodeAt(0)|0;return h}
@@ -377,13 +380,13 @@ function parts(l){
 }
 function chunks(c,kids){
  const box=c.parentNode,w=Math.max(20,box.clientWidth-10);if(box.clientWidth<5)return
- const live=kids.some(l=>l.running),beat=Math.floor(Date.now()/(live?1500:60000)),sig=w+'|'+(live||kids.some(l=>!l.finished)?beat:0)+'|'+kids.map(l=>(l.bytesLoaded||0)+(l.finished?'f':'')+(l.enabled?'':'x')).join()
+ const live=kids.some(l=>l.running),beat=Math.floor(Date.now()/(live?1500:60000)),sig=w+'|'+(live||kids.some(l=>!l.finished)?beat:0)+'|'+kids.map(l=>(l.bytesLoaded||0)+'/'+(l.bytesTotal||0)+(l.finished?'f':'')+(l.enabled?'':'x')).join()
  if(c.sig===sig)return;c.sig=sig
  const dpr=devicePixelRatio||1,h=13;if(c.width!==Math.round(w*dpr)){c.width=Math.round(w*dpr);c.height=h*dpr}
  const g=c.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h)
- const total=kids.reduce((s,l)=>s+Math.max(1,l.bytesTotal||1),0);let x=0
+ const schwer=gewichte(kids),total=schwer.reduce((s,n)=>s+n,0);let x=0,nr=0
  for(const l of kids){
-  const lw=w*Math.max(1,l.bytesTotal||1)/total
+  const lw=w*schwer[nr++]/total
   if(l.finished){g.fillStyle='#00c400';g.fillRect(x,0,lw+.5,h)}
   else{
    const {n,q,ranks}=parts(l),cw=lw/n,seed=seedOf(l),sleepy=!l.enabled
@@ -1583,7 +1586,7 @@ function laune(){
  const tempo=speed+videos.reduce((n,v)=>n+(v.state==='run'?v.speed||0:0),0),x=Date.now()-letzterFehler<45000?'bockt':tempo>1024?'rennt':'schlaeft'
  if(x!==launeJetzt){launeJetzt=x;document.body.dataset.laune=x;$('laune').title={bockt:'Der Esel bockt. Was los ist, steht unter Messages.',rennt:'Der Esel rennt.',schlaeft:'Der Esel schläft.'}[x]}
  if(!document.body.classList.contains('minimodus'))return
- const l=downloads.links.filter(k=>k.enabled&&!k.finished),a=l.reduce((n,k)=>n+(k.bytesTotal>0?k.bytesTotal:0),0),b=l.reduce((n,k)=>n+(k.bytesLoaded||0),0),pct=a?100*b/a:0
+ const l=downloads.links.filter(k=>k.enabled&&!k.finished),a=gewichte(l).reduce((n,x)=>n+x,0),b=l.reduce((n,k)=>n+(k.bytesLoaded||0),0),pct=a?100*b/a:0
  $('minitempo').textContent=tempo>1024?rate(tempo):x==='bockt'?'bockt':'schläft';$('minibalken').style.width=pct+'%';$('minirest').textContent=l.length?many(l.length,'Datei','Dateien')+'  ·  '+pct.toFixed(0)+' %'+(tempo>1024&&a>b?'  ·  '+duration((a-b)/tempo):''):'Nichts zu tun'
 }
 function mini(an){document.body.classList.toggle('minimodus',an);if(an&&page===4)show(3);send('klein',{on:an?'1':'0'});laune()}
@@ -1814,6 +1817,6 @@ function scriptFile([name,text]){
  try{const d=JSON.parse(text);for(const x of Array.isArray(d)?d:d.scripts||[d])if(x&&typeof x.script==='string')add.push({...STARTER,...x,id:Date.now()+add.length})}catch{add=[{...STARTER,name:name.replace(/\.\w+$/,''),script:text,id:Date.now()}]}
  if(!add.length)return log(name+' enthält kein Skript.');scripts.push(...add);scriptAt=scripts.length-1;scriptSave(many(add.length,'Skript','Skripte')+' aus '+name+' geladen.')
 }
-log('deMule v0.9.1. Der Esel ist zurück!')
+log('deMule v0.9.2. Der Esel ist zurück!')
 send('load')
 
