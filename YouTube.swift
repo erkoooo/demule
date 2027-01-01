@@ -257,8 +257,12 @@ import UniformTypeIdentifiers
  func stop(_ id:String){if let p=runs.removeValue(forKey:id),p.isRunning{p.terminate()}}
  func stopAll(){for id in Array(runs.keys){stop(id)}}
  private func reason(_ t:String)->String{
- let l=t.split(separator:"\n").last{$0.hasPrefix("ERROR")}.map(String.init) ?? t.split(separator:"\n").last.map(String.init) ?? "Unbekannter Fehler"
- return l.replacingOccurrences(of:"^ERROR:\\s*(\\[[^\\]]+\\]\\s*)?([\\w-]{11}:\\s*)?",with:"",options:.regularExpression)
+ let l=t.split(separator:"\n").map(String.init)
+ func sauber(_ x:String)->String{x.replacingOccurrences(of:"^(ERROR|WARNING):\\s*(\\[[^\\]]+\\]\\s*)?([\\w-]{11}:\\s*)?",with:"",options:.regularExpression)}
+ let fehler=sauber(l.last{$0.hasPrefix("ERROR")} ?? l.last ?? "Unbekannter Fehler")
+ // Die Warnung davor nennt oft den wahren Grund
+ guard let w=l.first(where:{$0.hasPrefix("WARNING") && $0.range(of:"HTTP Error|Unable to download|not a bot|try again",options:[.regularExpression,.caseInsensitive]) != nil}) else{return fehler}
+ return fehler+" [Grund: "+String(sauber(w).filter{$0 != "[" && $0 != "]"}.prefix(200))+"]"
  }
  func command(_ d:[String:String]){
  let id=d["id"] ?? "",url=d["url"] ?? ""
@@ -279,7 +283,7 @@ import UniformTypeIdentifiers
  try? fm.createDirectory(atPath:dir,withIntermediateDirectories:true)
  var file="",info="",last=Date.distantPast
  let args=(d["args"] ?? "").components(separatedBy:"\n").filter{!$0.isEmpty}
- run(id,args+["--newline","--progress","--no-playlist","--no-warnings","-N",args.contains("--limit-rate") ? "1":"4","--no-mtime","--progress-template","download:DM|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s","--progress-template","postprocess:DP|%(info.postprocessor)s","--print","after_move:DF|%(filepath)s","--print","after_move:DI|%(.{title,track,artist,artists,album,release_year,channel,uploader,duration,thumbnail})j","-o",dir.replacingOccurrences(of:"%",with:"%%")+"/"+(d["nr"] ?? "")+"%(title).180B.%(ext)s","--",url],line:{ [self] l in
+ run(id,args+["--newline","--progress","--no-playlist","-N",args.contains("--limit-rate") ? "1":"4","--no-mtime","--progress-template","download:DM|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s","--progress-template","postprocess:DP|%(info.postprocessor)s","--print","after_move:DF|%(filepath)s","--print","after_move:DI|%(.{title,track,artist,artists,album,release_year,channel,uploader,duration,thumbnail})j","-o",dir.replacingOccurrences(of:"%",with:"%%")+"/"+(d["nr"] ?? "")+"%(title).180B.%(ext)s","--",url],line:{ [self] l in
  if l.hasPrefix("DF|"){file=String(l.dropFirst(3))}
  else if l.hasPrefix("DI|"){info=String(l.dropFirst(3))}
  else if l.hasPrefix("DM|"){if Date().timeIntervalSince(last)>0.4{last=Date();tell("ytProgress",[id,l])}}

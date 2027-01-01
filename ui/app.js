@@ -888,7 +888,7 @@ async function videoPeek(v){
  merge()
 }
 // YouTube liefert gerade nicht richtig aus (zu viel auf einmal geholt). Das liegt nie am Lied
-const GEBREMST=/No player URL|player URL|HTTP Error 429|too many requests|rate.?limit|try again later|not a bot/i
+const GEBREMST=/No player URL|player URL|HTTP Error 4(29|03)|too many requests|rate.?limit|try again later|not a bot/i
 let ytRuhe=0,ytNaechst=0,ytReihe=0
 // Immer zuerst schnell. Erst wenn YouTube gebremst hat, zwei Stunden lang eins nach dem anderen mit Pausen
 const ytSachte=()=>ytRuhe>Date.now()||Date.now()-settings.ytGebremst<72e5&&videos.filter(v=>v.stage==='dl'&&['run','wait'].includes(v.state)).length>1
@@ -903,6 +903,7 @@ function ytZaehlen(){
  const s=Math.ceil((Math.max(ytNaechst,n.at||0)-Date.now())/1000);if(s>0&&!videos.some(v=>v.state==='run'))n.status='Weiter in '+(s>90?many(Math.ceil(s/60),'Minute','Minuten'):s+' s');else if(/^Weiter in/.test(n.status||''))n.status=''
 }
 function videoFault(t){
+ t=t.replace(/\s*\[Grund: [^\]]+\]/,'').replace(/;? please report this issue.*$/is,'')
  if(/No player URL|player URL/i.test(t))return 'YouTube liefert gerade nicht richtig aus. Später Rechtsklick → Fortsetzen.'
  if(/^timed out$/.test(t))return 'YouTube hat nicht geantwortet. Internet prüfen und den Link nochmal einfügen.'
  if(/confirm your age|age.restricted|inappropriate/i.test(t))return 'Video mit Altersgrenze. Unter Servers bei YouTube anmelden, dann geht es.'
@@ -970,8 +971,10 @@ function videoPump(){
   if(settings.ytCover&&!(q==='audio'&&settings.ytTags))args.push('--embed-metadata',...(q==='audio'&&settings.ytAudio==='opus'?[]:['--embed-thumbnail','--convert-thumbnails','jpg']))
   if(settings.ytSubs&&q!=='audio')args.push('--write-subs','--embed-subs','--sub-langs',settings.ytLang.replace(/[^\w,.*-]/g,''))
   if(settings.bremse)args.push('--limit-rate',videoTempo()+'K')
+  // Ist YouTube schon am Bremsen, gleich den anderen Weg nehmen
+  if(ytRuhe>Date.now()&&!v.brems)v.umweg=true
   // Umweg: dieser Zugang braucht weder den Player noch eine Anmeldung
-  if(v.umweg)args.push('--extractor-args','youtube:player_client=visionos','--no-cookies')
+  if(v.umweg)args.push('--extractor-args','youtube:player_client=visionos,ios_producer','--no-cookies')
   v.force=false;v.dir=v.dir||videoHome(v);send('youtube',{cmd:'load',id:v.uuid,url:v.url,dir:videoDir(v),nr:nummer(v),args:args.join('\n')})
  }
  videoSave()
@@ -993,7 +996,7 @@ function ytDone([id,path,bytes,err,info]){
  else if(GEBREMST.test(err)&&(v.brems=(v.brems||0)+1)<=9){
   // Zuerst der Umweg, danach kurz warten, jedes Mal etwas anders
   const s=([0,20,20,30,45,60,90,120,180][v.brems-1]||0)*(.8+Math.random()*.5);v.umweg=v.brems%2===1;v.state='wait';v.at=Date.now()+(s*1000||3000);v.status=s?'YouTube bremst, der Esel wartet kurz':'Der Esel nimmt einen anderen Weg'
-  if(ytRuhe<Date.now())log('YouTube bremst gerade. Der Esel nimmt einen anderen Weg und holt ein Stück nach dem anderen.')
+  const grund=(String(err).match(/\[Grund: ([^\]]+)\]/)||[])[1];if(ytRuhe<Date.now())log((grund?'YouTube sagt: '+grund.slice(0,160)+'. ':'')+'YouTube bremst gerade. Der Esel nimmt einen anderen Weg und holt ein Stück nach dem anderen.')
   ytRuhe=Math.max(ytRuhe,Date.now()+600000);settings.ytGebremst=Date.now();saveSettings();if(s)for(const x of videos)if(x!==v&&x.stage==='dl'&&x.state==='wait')x.at=Math.max(x.at||0,v.at+2000)
  }
  else{const t=videoFault(err);v.tries++;if(v.tries<3&&/timed? ?out|connection|reset|network|temporar|5\d\d|resolve/i.test(err)){v.state='wait';v.at=Date.now()+20000;v.status='';log('„'+v.title+'“: '+t+' Neuer Versuch in 20 Sekunden.',null,'bad')}else{v.state='error';v.status=t}}

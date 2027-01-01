@@ -223,7 +223,7 @@ const youtube={
  },
  stop(id){const p=this.runs.get(id);this.runs.delete(id);if(p)p.kill()},
  stopAll(){for(const id of [...this.runs.keys()])this.stop(id)},
- reason(t){const l=t.split('\n').filter(Boolean);return ([...l].reverse().find(x=>x.startsWith('ERROR'))||l.pop()||'Unbekannter Fehler').replace(/^ERROR:\s*(\[[^\]]+\]\s*)?([\w-]{11}:\s*)?/,'')},
+ reason(t){const l=t.split('\n').filter(Boolean),sauber=x=>x.replace(/^(ERROR|WARNING):\s*(\[[^\]]+\]\s*)?([\w-]{11}:\s*)?/,''),w=l.find(x=>/^WARNING/.test(x)&&/HTTP Error|Unable to download|not a bot|try again/i.test(x));return sauber([...l].reverse().find(x=>x.startsWith('ERROR'))||l.pop()||'Unbekannter Fehler')+(w?' [Grund: '+sauber(w).replace(/[\[\]]/g,'').slice(0,200)+']':'')},
  command(d){
   const id=d.id||'',url=d.url||'',web=/^https?:\/\//i.test(url)
   if(d.cmd==='in')this.signIn();else if(d.cmd==='out')this.signOut();else if(d.cmd==='fresh')this.refresh();else if(d.cmd==='stop')this.stop(id)
@@ -232,7 +232,7 @@ const youtube={
   else if(d.cmd==='load'&&web&&(d.dir||'')[0]==='/'){
    try{mkdirs(d.dir)}catch(e){return js('ytDone',[id,'',0,e.message,''])}
    let file='',info='',last=0
-   this.run(id,[...(d.args||'').split('\n').filter(Boolean),'--newline','--progress','--no-playlist','--no-warnings','-N',/^--limit-rate$/m.test(d.args||'')?'1':'4','--no-mtime','--progress-template','download:DM|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s','--progress-template','postprocess:DP|%(info.postprocessor)s','--print','after_move:DF|%(filepath)s','--print','after_move:DI|%(.{title,track,artist,artists,album,release_year,channel,uploader,duration,thumbnail})j','-o',d.dir.replace(/%/g,'%%')+'/'+(d.nr||'')+'%(title).180B.%(ext)s','--',url],l=>{
+   this.run(id,[...(d.args||'').split('\n').filter(Boolean),'--newline','--progress','--no-playlist','-N',/^--limit-rate$/m.test(d.args||'')?'1':'4','--no-mtime','--progress-template','download:DM|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s','--progress-template','postprocess:DP|%(info.postprocessor)s','--print','after_move:DF|%(filepath)s','--print','after_move:DI|%(.{title,track,artist,artists,album,release_year,channel,uploader,duration,thumbnail})j','-o',d.dir.replace(/%/g,'%%')+'/'+(d.nr||'')+'%(title).180B.%(ext)s','--',url],l=>{
     if(l.startsWith('DF|'))file=l.slice(3);else if(l.startsWith('DI|'))info=l.slice(3)
     else if(l.startsWith('DM|')){if(Date.now()-last>400){last=Date.now();js('ytProgress',[id,l])}}else if(l.startsWith('DP|'))js('ytProgress',[id,l])
    },(code,e)=>{let n=0;try{n=fs.statSync(file).size}catch(x){}js('ytDone',[id,code===0?file:'',n,code===0?'':this.reason(e),info])})
