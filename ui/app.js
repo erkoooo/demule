@@ -723,7 +723,10 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Escape')$('ctx').hidden=true
  if(e.metaKey&&!e.shiftKey&&e.key==='z'&&!/^(INPUT|TEXTAREA)$/.test(e.target?.tagName||'')){e.preventDefault();rueckgaengig();return}
  if(page===5&&e.metaKey&&e.key==='a'&&!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName||'')){e.preventDefault();sharedAll();return}
- if(page===5&&/^Arrow(Up|Down)$/.test(e.key)&&$('blick')&&!$('ask').open&&!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName||'')){e.preventDefault();blickSchritt(e.key==='ArrowDown'?1:-1);return}
+ if(page===5&&/^Arrow/.test(e.key)&&!$('ask').open&&!$('dlg').open&&!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName||'')){
+  e.preventDefault();const auf=e.key==='ArrowRight',zu=e.key==='ArrowLeft'
+  if(auf||zu){const x=sharedPick?.eltern||sharedPick;if(x&&sharedKids(x).length&&sharedAuf.has(x.key)!==auf)sharedKlapp(x,auf)}else sharedSchritt(e.key==='ArrowDown'?1:-1);return
+ }
  const t=page===3?downloads:page===7?grabber:null
  if(!t||$('dlg').open||$('ask').open||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName||''))return
  if(e.metaKey&&e.key==='a'){e.preventDefault();t.all()}
@@ -1239,7 +1242,7 @@ async function whereTo(){try{return await jd('/config/get',UNPACK,UNPACKCFG,'Cus
 function unpackedTo([key,to,inner]){const e=past.find(x=>x.key===key);if(!e)return;e.to=to;e.inner=inner.slice(0,60);stats.unpacked++;pastSave();log('„'+e.name+'“ entpackt nach '+to,null,'ok');e.archiv=e.saveTo;if(settings.archivTage>0)e.weg=Date.now()+settings.archivTage*864e5;if(wartend.delete(key))fertig(e);if(page===5)sharedFill()}
 let sharedKind='alle',sharedText='',sharedPick=null,sharedMany=[],sharedFrom=null,sharedList=[]
 function sharedPage(p){
- editing=null;sharedMany=sharedMany.filter(e=>past.includes(e))
+ editing=null;sharedMany=sharedMany.filter(e=>past.includes(e.eltern||e))
  const bar=el('div',null,'row'),sel=el('select'),find=el('input'),b=(t,f)=>{const x=el('button',t);x.onclick=f;return x}
  for(const [v,t] of [['alle','Alles'],['to','Entpackte Ordner'],['file','Nur Dateien'],['music','Musik']]){const o=el('option',t);o.value=v;sel.append(o)};sel.value=sharedKind;sel.onchange=()=>{sharedKind=sel.value;sharedFill()}
  find.placeholder='Suchen';find.value=sharedText;find.oninput=()=>{sharedText=find.value.toLowerCase();sharedFill()}
@@ -1250,12 +1253,23 @@ function sharedPage(p){
 }
 function checked(ok){const f=fragen.shift();if(f)return f(ok);const s=new Set(ok);gone=new Set(past.map(e=>e.to||e.saveTo).filter(x=>!s.has(x)));if(page===5)sharedFill()}
 function sharedOpen(e){oeffne('folder',e.to||e.saveTo)}
+// Alben und Ordner aufklappen: jedes Lied wird eine eigene Zeile
+const sharedAuf=new Set(),sharedLieder=new Map()
+function sharedKids(e){
+ if(e.eltern)return [];const at=e.to||e.saveTo,l=(e.to?e.inner||[]:e.files).filter(n=>isMusic(n)||FILM.test(n));if(l.length<2)return []
+ return [...l].sort((a,b)=>a.localeCompare(b,'de',{numeric:true})).map(n=>{const p=at+'/'+n;let k=sharedLieder.get(p);if(!k||k.eltern!==e){k={eltern:e,key:p,path:p,name:n,files:[n],saveTo:at,at:e.at,host:e.host};sharedLieder.set(p,k)}return k})
+}
+function sharedKlapp(e,auf=!sharedAuf.has(e.key)){auf?sharedAuf.add(e.key):sharedAuf.delete(e.key);if(!auf&&sharedPick?.eltern===e){sharedPick=sharedFrom=e;sharedMany=[e];editing=null}const b=document.querySelector('#page .list'),y=b?.scrollTop;sharedFill();if(b)b.scrollTop=y}
+function sharedSchritt(d){const i=sharedList.indexOf(sharedPick),e=sharedList[Math.max(0,Math.min(sharedList.length-1,i<0?0:i+d))];if(!e||e===sharedPick)return;sharedMany=[e];sharedPick=sharedFrom=e;sharedMark();$('shared').rows[sharedList.indexOf(e)]?.scrollIntoView({block:'nearest'});sharedInside()}
 function sharedFill(){
  const t=$('shared');if(!t)return;t.replaceChildren()
  const list=past.filter(e=>(sharedKind==='alle'||(sharedKind==='music'?e.files.some(isMusic):(sharedKind==='to')===!!e.to))&&(!sharedText||(e.name+' '+e.files.join(' ')).toLowerCase().includes(sharedText))).sort((a,b)=>b.at-a.at).slice(0,800)
- sharedList=list
- for(const e of list){
-  const row=t.insertRow(),c=row.insertCell(),at=e.to||e.saveTo;c.insertAdjacentHTML('beforeend',icon(e.to?'box':/\.(mkv|mp4|avi|mov|webm|m4a)$/i.test(e.files[0]||'')?'video':'add'));c.append(e.name);c.title=e.name
+ const trifft=e=>sharedText&&!e.name.toLowerCase().includes(sharedText)
+ sharedList=list.flatMap(e=>{const k=sharedKids(e);return sharedAuf.has(e.key)?[e,...k]:trifft(e)?[e,...k.filter(x=>x.name.toLowerCase().includes(sharedText))]:[e]})
+ for(const e of sharedList){
+  const row=t.insertRow(),c=row.insertCell(),at=e.to||e.saveTo
+  if(e.eltern){sharedZeile(e,row,c);continue}
+  const tw=el('span',sharedKids(e).length?(sharedAuf.has(e.key)?'⊟':'⊞'):'','twist');if(tw.textContent){tw.title='Lieder einzeln zeigen';tw.onmousedown=v=>{v.stopPropagation();sharedKlapp(e)}}c.append(tw);c.insertAdjacentHTML('beforeend',icon(e.to?'box':e.files.length>1&&e.files.some(isMusic)?'folder':isMusic(e.files[0])?'music':FILM.test(e.files[0]||'')?'video':ARCHIVE.test(e.files[0]||'')?'box':'add'));c.append(e.name);c.title=e.name
   row.insertCell().textContent=size(e.size);row.insertCell().textContent=new Date(e.at).toLocaleString('de-CH',{dateStyle:'short',timeStyle:'short'});const d=row.insertCell();d.textContent=(gone.has(at)?'(verschoben) ':'')+at.replace(/^\/Users\/[^/]+/,'~');d.title=at
   if(gone.has(at))row.classList.add('off');if(e===sharedPick||sharedMany.includes(e))row.classList.add('sel')
   row.onmousedown=v=>sharedClick(e,v);row.ondblclick=()=>sharedOpen(e)
@@ -1263,10 +1277,16 @@ function sharedFill(){
  }
  if(!list.length)t.insertRow().insertCell().textContent='Noch nichts geladen.';if(!editing)sharedInside()
 }
+function sharedZeile(e,row,c){
+ c.append(el('span',null,'indent'));c.insertAdjacentHTML('beforeend',icon(isMusic(e.name)?'music':'video'));c.append(e.name);c.title=e.name;for(let i=0;i<3;i++)row.insertCell()
+ if(gone.has(e.saveTo))row.classList.add('off');if(e===sharedPick||sharedMany.includes(e))row.classList.add('sel')
+ row.onmousedown=v=>sharedClick(e,v);row.ondblclick=()=>oeffne('launch',e.path)
+ row.oncontextmenu=v=>{v.preventDefault();const m=sharedMusic();openMenu(v,sharedMany.length>1?sharedMany.length+' Einträge':'Shared Files',[{icon:'preview',label:'Abspielen',bold:true,off:sharedMany.length>1,fn:()=>oeffne('launch',e.path)},{icon:'open',label:'Im Ordner zeigen',off:sharedMany.length>1,fn:()=>oeffne('reveal',e.path)},...(m.length>1?[{icon:'comment',label:'Tags zusammen bearbeiten …',fn:()=>batchOpen(m)}]:[])])}
+}
 const isMusic=n=>/\.(mp3|m4a|opus|flac|ogg)$/i.test(n||'')
 let editing=null
 function pastMove(e,from,to){const a=from.split('/').pop(),b=to.split('/').pop();e.files=e.files.map(f=>f===a?b:f);if(e.path===from){e.path=to;if(e.name===a.replace(/\.\w+$/,''))e.name=b.replace(/\.\w+$/,'')}pastSave()}
-function sharedForget(){const alt=past;merke('Aus dem Verlauf nehmen',()=>{const da=new Set(past.map(e=>e.key));past=[...alt.filter(e=>!da.has(e.key)),...past].sort((a,b)=>a.at-b.at);pastSave();if(page===5)sharedFill()});const out=new Set(sharedMany.length?sharedMany:[sharedPick]);past=past.filter(x=>!out.has(x));sharedPick=null;sharedMany=[];editing=null;pastSave();sharedFill()}
+function sharedForget(){if((sharedMany.length?sharedMany:[sharedPick]).every(e=>!e||e.eltern))return log('Zum Entfernen das ganze Album auswählen, nicht ein einzelnes Lied.');const alt=past;merke('Aus dem Verlauf nehmen',()=>{const da=new Set(past.map(e=>e.key));past=[...alt.filter(e=>!da.has(e.key)),...past].sort((a,b)=>a.at-b.at);pastSave();if(page===5)sharedFill()});const out=new Set(sharedMany.length?sharedMany:[sharedPick]);past=past.filter(x=>!out.has(x));sharedPick=null;sharedMany=[];editing=null;pastSave();sharedFill()}
 function sharedMark(){const t=$('shared');sharedList.forEach((x,n)=>t.rows[n]?.classList.toggle('sel',sharedMany.includes(x)))}
 function sharedClick(e,v){
  if(v.button===2||v.ctrlKey){if(sharedMany.includes(e))return;sharedMany=[e];sharedPick=sharedFrom=e}
@@ -1324,12 +1344,12 @@ function batchNext(){
  b.now=j;send('tag',j)
 }
 function batchDone(path,err){const b=batchRun;if(!b)return;if(err)log(b.now.path.split('/').pop()+': '+err,null,'bad');else b.good++;b.out.push(path);moved(b.now.path,path);batchNext()}
-function moved(old,path){if(old===path)return;for(const e of past)if(e.path===old||e.saveTo===old.slice(0,old.lastIndexOf('/')))pastMove(e,old,path);for(const v of videos)if(v.path===old){v.path=path;v.title=path.split('/').pop().replace(/\.\w+$/,'')}videoSave()}
+function moved(old,path){if(old===path)return;const k=sharedLieder.get(old);if(k){const n=path.split('/').pop();sharedLieder.delete(old);Object.assign(k,{key:path,path,name:n,files:[n]});sharedLieder.set(path,k)}for(const e of past)if(e.path===old||e.saveTo===old.slice(0,old.lastIndexOf('/')))pastMove(e,old,path);for(const v of videos)if(v.path===old){v.path=path;v.title=path.split('/').pop().replace(/\.\w+$/,'')}videoSave()}
 function sharedInside(){
  const e=sharedPick,l=$('inside');if(!l)return;editing=null;l.classList.remove('mitblick')
  if(sharedMany.length>1){const m=sharedMusic();if(m.length)return batchOpen(m);l.textContent=sharedMany.length+' Einträge gewählt. Darunter ist keine Musik.';return}
  if(!e){l.textContent='Eintrag anklicken zeigt den Inhalt, Doppelklick öffnet den Zielordner. Bei Musik lassen sich hier die Tags bearbeiten, mit ⌘-Klick oder ⇧-Klick auch bei mehreren Liedern zusammen.';return}
- if(!e.to&&e.files.length===1&&isMusic(e.files[0]))return editTags(e.path||e.saveTo+'/'+e.files[0])
+ if(!e.to&&e.files.length===1&&isMusic(e.files[0]))return editTags(e.path||e.saveTo+'/'+e.files[0]);if(e.eltern)blickPfad=e.path
  send('files',{path:e.to||e.saveTo})
 }
 function fileList(names){
@@ -1345,7 +1365,6 @@ function blickAuf(x){
  blickPfad=x.dataset.pfad;const da=blickMerker.get(blickPfad);if(da)return blickZeigen(...da)
  setTimeout(()=>{if(blickPfad===x.dataset.pfad&&!blickMerker.has(blickPfad))send('tagread',{path:blickPfad})},90)
 }
-function blickSchritt(d){const l=[...document.querySelectorAll('#inside [data-pfad]')],i=l.findIndex(x=>x.classList.contains('sel'));if(l.length)blickAuf(l[Math.max(0,Math.min(l.length-1,i+d))])}
 function blickZeigen(json,cover){
  const s=$('blick');if(!s)return;let d={};try{d=JSON.parse(json)}catch{}
  const [t,lang]=readTags(json),f=d.format||{},ton=d.streams?.find(x=>x.codec_type==='audio'),bild=d.streams?.find(x=>x.codec_type==='video'&&!x.disposition?.attached_pic),name=blickPfad.split('/').pop(),musik=isMusic(name)
