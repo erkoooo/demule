@@ -130,7 +130,7 @@ function eselSagt(titel,text,taste,fn){
  let b=$('esel');if(!b){b=el('div');b.id='esel';document.body.append(b)}
  const zu=()=>{b.hidden=true},x=el('button','×');x.title='Schließen';x.onclick=zu
  const t=el('div');t.append(el('b',titel),el('p',text));if(taste){const q=el('button',taste);q.onclick=()=>{zu();fn()};t.append(q)}
- b.replaceChildren(el('i'),t,x);b.hidden=false;clearTimeout(eselUhr);eselUhr=setTimeout(zu,taste?14000:9000)
+ const blase=el('div',null,'blase');t.className='';blase.append(t,x);const neu=b.hidden||!b.firstChild;b.replaceChildren(blase,el('i'));b.hidden=false;if(neu){b.classList.remove('kommt');void b.offsetWidth;b.classList.add('kommt')}clearTimeout(eselUhr);eselUhr=setTimeout(zu,taste?14000:9000)
 }
 // Öffnen, und wenn es nicht geht, sagen warum
 const fragen=[]

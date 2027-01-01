@@ -140,7 +140,12 @@ canvas.chunks{display:block;width:100%;height:13px;border:0;background:none}
 .batchlist{max-height:110px;overflow:auto;border-top:1px solid #dedac8;padding-top:3px;line-height:15px}.batchlist div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.file>input{flex:none;margin:0 6px 0 0}
 .pick{display:flex;gap:5px;min-width:0}#page .pick button{margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#page .pick button+button{flex:none}
 body.colsize,body.colsize *{cursor:col-resize!important}
-#esel{position:fixed;right:14px;bottom:36px;z-index:60;width:330px;display:flex;gap:9px;background:#ffffe1;border:1px solid #7f7c6c;border-radius:5px;padding:9px 8px 9px 10px;box-shadow:2px 3px 7px #0005}#esel[hidden]{display:none}#esel i{flex:0 0 40px;height:56px;background:var(--esel) center/contain no-repeat}#esel div{flex:1;min-width:0;overflow-wrap:anywhere}#esel p{margin:3px 0 0;line-height:15px}#esel div button{margin-top:7px;height:20px}#esel>button{align-self:flex-start;min-width:0;width:18px;height:18px;padding:0;border:0;background:none;box-shadow:none}
+#esel{position:fixed;right:12px;bottom:26px;z-index:60;display:flex;align-items:flex-end;pointer-events:none}#esel[hidden]{display:none}
+#esel>i{flex:none;width:108px;height:150px;margin-left:13px;background:var(--guckt) bottom/contain no-repeat}
+#esel .blase{pointer-events:auto;position:relative;width:290px;display:flex;gap:6px;margin-bottom:30px;padding:10px 7px 11px 12px;background:#ffffe1;border:1px solid #7f7c6c;border-radius:12px;box-shadow:2px 3px 7px #0004}
+#esel .blase:before,#esel .blase:after{content:'';position:absolute;right:-32px;bottom:13px;width:32px;height:22px;background:#7f7c6c;clip-path:polygon(0 0,100% 62%,0 100%)}#esel .blase:after{right:-29px;bottom:14px;height:20px;background:#ffffe1}
+#esel .blase>div{flex:1;min-width:0;overflow-wrap:anywhere}#esel p{margin:3px 0 0;line-height:15px}#esel .blase>div button{margin-top:7px;height:20px}#esel .blase>button{align-self:flex-start;min-width:0;width:18px;height:18px;padding:0;border:0;background:none}
+#esel.kommt>i{animation:guckt .45s cubic-bezier(.2,1.5,.5,1)}#esel.kommt .blase{animation:blase .25s .3s both}@keyframes guckt{from{transform:translateY(150px)}}@keyframes blase{from{opacity:0;transform:scale(.85);transform-origin:right bottom}}
 #askbody .dots{display:flex;align-items:center;gap:5px;margin-top:7px}#askbody .dots input{width:auto;margin:0}
 .indent.solo{width:14px}
 
