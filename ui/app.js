@@ -7,7 +7,7 @@ $('titlebar').onmousedown=e=>{if(e.target.tagName==='BUTTON')return;if(e.detail=
 // ---- Leiste und Seiten
 const labels=['Disconnect','Kad','Servers','Transfers','Search','Shared Files','Messages','IRC','Statistics','Options','Tools','Help']
 const tips=['Alle Downloads anhalten oder weiterlaufen lassen','Motor und Verbindung','Konten für Deepbrid, LinkSnappy und alle Hoster','Alle Downloads','Kleiner Browser mit Werbeblocker','Geladene Dateien und entpackte Ordner','Alles, was der Esel zu melden hat','Linksammler: neue Links prüfen und starten','Live-Statistik','Alle Einstellungen','Updates und Werkzeuge','Hilfe']
-const settings={clipboard:false,autostart:false,home:'https://duckduckgo.com/',cols:{},dirs:[],blocker:true,split:0,sort:{},youtube:false,ytStamp:0,ytQuality:'best',ytParallel:3,ytFolder:'',dirMusic:'',dirVideo:'',dirArchive:'',ytMode:'video',ytList:'ask',ytAudio:'mp3',ytTags:true,ytNumber:true,ytSubs:false,ytLang:'de,en',ytCover:true,lastUpdate:0,bremse:null,bremsTempo:500,weg:[],toene:true,entpackOrte:[],nacht:false,nachtVon:1,nachtBis:7,schauDlc:true,archivTage:3}
+const settings={clipboard:false,autostart:false,home:'https://duckduckgo.com/',cols:{},dirs:[],blocker:true,split:0,sort:{},youtube:false,ytStamp:0,ytQuality:'best',ytParallel:3,ytFolder:'',dirMusic:'',dirVideo:'',dirArchive:'',ytMode:'video',ytList:'ask',ytAudio:'mp3',ytTags:true,ytNumber:true,ytSubs:false,ytLang:'de,en',ytCover:true,lastUpdate:0,bremse:null,bremsTempo:500,weg:[],toene:true,entpackOrte:[],ytGebremst:0,nacht:false,nachtVon:1,nachtBis:7,schauDlc:true,archivTage:3}
 const stats={since:0,starts:0,total:0,files:0,packs:0,bad:0,unpacked:0,popups:0,peak:0,seconds:0,hours:{},days:{},hosts:{}}
 const videos=[],QUALITY=[['best','Beste Qualität'],['2160','4K (2160p)'],['1440','1440p'],['1080','1080p'],['720','720p'],['480','480p'],['audio','Musik (nur Ton)']]
 let page=3,historyData=[],motor={state:'start',text:'Der Motor startet …',version:''},ready=false,dlState='IDLE',speed=0,folder=''
@@ -488,7 +488,7 @@ function counts(){
 }
 function tick(){
  live();historyData.push([(speed+videos.reduce((n,v)=>n+(v.state==='run'?v.speed||0:0),0))/1024,downloads.links.filter(l=>l.running).length,downloads.links.filter(l=>l.finished).length]);if(historyData.length>120)historyData.shift();draw();syncWeb()
- poll();if(++ticks%2===0||page===4)questions();if(ticks%600===0)checkUpdate(false);if(ticks%3600===0)youtubeFresh();if(ticks%300===0)restZeigen();danachSehen();laune();if(ticks%2===0&&videos.some(v=>v.stage==='dl'&&v.state==='wait'&&(v.at||0)<=Date.now()))videoPump();if(ticks%3===0)auspackSehen();if(ticks%5===0){wegAlt();nachtSehen()}if(ticks%10===0)schauen();if(ticks===90||ticks%3600===0)archiveWeg();if(ticks%2400===0&&!busy)joke('idle',true);if(ticks%15===0&&page===2&&!$('ask').open&&!/^(INPUT|SELECT)$/.test(document.activeElement?.tagName||''))show(2)
+ poll();if(++ticks%2===0||page===4)questions();if(ticks%600===0)checkUpdate(false);if(ticks%3600===0)youtubeFresh();if(ticks%300===0)restZeigen();danachSehen();laune();ytZaehlen();if(ticks%2===0&&videos.some(v=>v.stage==='dl'&&v.state==='wait'&&(v.at||0)<=Date.now()))videoPump();if(ticks%3===0)auspackSehen();if(ticks%5===0){wegAlt();nachtSehen()}if(ticks%10===0)schauen();if(ticks===90||ticks%3600===0)archiveWeg();if(ticks%2400===0&&!busy)joke('idle',true);if(ticks%15===0&&page===2&&!$('ask').open&&!/^(INPUT|SELECT)$/.test(document.activeElement?.tagName||''))show(2)
 }
 setInterval(tick,1000)
 
@@ -504,7 +504,7 @@ function toggleRun(){
 }
 async function start(){
  if(!downloads.selected().length){if(dlState==='PAUSE')act('Weiter',jd('/downloadcontroller/pause',false));return goAll()}
- for(const v of downloads.videos())if(['pause','error','wait'].includes(v.state)&&v.stage==='dl'){v.state='wait';v.tries=0;v.at=0;v.brems=0;v.status=''}
+ for(const v of downloads.videos())if(['pause','error','wait'].includes(v.state)&&v.stage==='dl'){v.state='wait';v.tries=0;v.at=0;v.brems=0;v.status='';ytNaechst=0}
  videoPump();const [l,p]=downloads.ids();if(!l.length&&!p.length)return
  await act('Start',(async()=>{
   await jd('/downloadsV2/setEnabled',true,l,p);await jd('/downloadsV2/resumeLinks',l,p)
@@ -889,7 +889,19 @@ async function videoPeek(v){
 }
 // YouTube liefert gerade nicht richtig aus (zu viel auf einmal geholt). Das liegt nie am Lied
 const GEBREMST=/No player URL|player URL|HTTP Error 429|too many requests|rate.?limit|try again later|not a bot/i
-let ytRuhe=0
+let ytRuhe=0,ytNaechst=0,ytReihe=0
+// Immer zuerst schnell. Erst wenn YouTube gebremst hat, zwei Stunden lang eins nach dem anderen mit Pausen
+const ytSachte=()=>ytRuhe>Date.now()||Date.now()-settings.ytGebremst<72e5&&videos.filter(v=>v.stage==='dl'&&['run','wait'].includes(v.state)).length>1
+function ytPause(){
+ if(!ytSachte()){ytReihe=0;return}
+ ytReihe++;const lang=ytReihe%15===0,s=lang?40+Math.random()*25:5+Math.random()*13;ytNaechst=Date.now()+s*1000
+ if(lang)log('Der Esel macht eine kurze Verschnaufpause, damit YouTube nicht bremst.')
+}
+function ytZaehlen(){
+ const n=videos.find(v=>v.stage==='dl'&&v.state==='wait');for(const v of videos)if(v!==n&&v.state==='wait'&&/^Weiter in/.test(v.status||''))v.status=''
+ if(!n){if(!videos.some(v=>v.state==='run'))ytReihe=0;return}
+ const s=Math.ceil((Math.max(ytNaechst,n.at||0)-Date.now())/1000);if(s>0&&!videos.some(v=>v.state==='run'))n.status='Weiter in '+(s>90?many(Math.ceil(s/60),'Minute','Minuten'):s+' s');else if(/^Weiter in/.test(n.status||''))n.status=''
+}
 function videoFault(t){
  if(/No player URL|player URL/i.test(t))return 'YouTube liefert gerade nicht richtig aus. Später Rechtsklick → Fortsetzen.'
  if(/^timed out$/.test(t))return 'YouTube hat nicht geantwortet. Internet prüfen und den Link nochmal einfügen.'
@@ -949,9 +961,9 @@ function nummer(v){return v.group&&v.nr&&settings.ytNumber?String(v.nr).padStart
 function videoDir(v){return (v.dir||videoHome(v))+(v.group?'/'+safe(v.group):'')}
 function videoPump(){
  if(!folder&&!settings.ytFolder)return
- let n=videos.filter(v=>v.state==='run').length
+ let n=videos.filter(v=>v.state==='run').length;const sachte=ytSachte()
  for(const v of videos){
-  if(n>=(ytRuhe>Date.now()?1:settings.ytParallel))break
+  if(n>=(sachte?1:settings.ytParallel)||sachte&&ytNaechst>Date.now())break
   if(v.stage!=='dl'||v.state!=='wait'||v.at>Date.now())continue
   n++;if(v.early)send('youtube',{cmd:'stop',id:'p'+v.uuid});v.state='run';v.status='Verbindet …';v.base=0;v.part=0;v.at=0
   const q=v.quality||settings.ytQuality,args=q==='audio'?['-f','ba/b','-x','--audio-format',settings.ytAudio]:['-f',q==='best'?'bv*+ba/b':'bv*[height<='+q+']+ba/b[height<='+q+']/b','--merge-output-format','mp4/mkv'];if(v.force)args.push('--force-overwrites')
@@ -977,12 +989,12 @@ function ytDone([id,path,bytes,err,info]){
  const v=videos.find(v=>v.uuid===id);if(!v||v.state!=='run')return
  v.speed=0
  if(path&&(v.quality||settings.ytQuality)==='audio'&&settings.ytTags&&!v.tagged){v.path=path;v.ext=path.split('.').pop();try{v.info=JSON.parse(info)}catch{v.info={title:v.title}};v.status='Tags werden gesucht …';merge();tagQueue(v,bytes);return}
- if(path){v.brems=0;v.state='done';v.path=path;v.title=path.split('/').pop().replace(/\.\w+$/,'');v.ext=path.split('.').pop();v.loaded=v.total=bytes||v.total;v.finishedDate=Date.now();v.status='Fertiggestellt'}
- else if(GEBREMST.test(err)&&(v.brems=(v.brems||0)+1)<=6){
-  // Zuerst der Umweg, danach warten: 1, 3, 5, 10 und 15 Minuten
-  const min=[0,1,3,5,10,15][v.brems-1]||0;v.umweg=v.brems%2===1;v.state='wait';v.at=Date.now()+(min*60000||4000);v.status=min?'YouTube bremst, weiter in '+many(min,'Minute','Minuten'):'Der Esel nimmt einen anderen Weg'
+ if(path){ytPause();v.brems=0;v.state='done';v.path=path;v.title=path.split('/').pop().replace(/\.\w+$/,'');v.ext=path.split('.').pop();v.loaded=v.total=bytes||v.total;v.finishedDate=Date.now();v.status='Fertiggestellt'}
+ else if(GEBREMST.test(err)&&(v.brems=(v.brems||0)+1)<=9){
+  // Zuerst der Umweg, danach kurz warten, jedes Mal etwas anders
+  const s=([0,20,20,30,45,60,90,120,180][v.brems-1]||0)*(.8+Math.random()*.5);v.umweg=v.brems%2===1;v.state='wait';v.at=Date.now()+(s*1000||3000);v.status=s?'YouTube bremst, der Esel wartet kurz':'Der Esel nimmt einen anderen Weg'
   if(ytRuhe<Date.now())log('YouTube bremst gerade. Der Esel nimmt einen anderen Weg und holt ein Stück nach dem anderen.')
-  ytRuhe=Math.max(ytRuhe,Date.now()+600000);if(min)for(const x of videos)if(x!==v&&x.stage==='dl'&&x.state==='wait')x.at=Math.max(x.at||0,v.at+2000)
+  ytRuhe=Math.max(ytRuhe,Date.now()+600000);settings.ytGebremst=Date.now();saveSettings();if(s)for(const x of videos)if(x!==v&&x.stage==='dl'&&x.state==='wait')x.at=Math.max(x.at||0,v.at+2000)
  }
  else{const t=videoFault(err);v.tries++;if(v.tries<3&&/timed? ?out|connection|reset|network|temporar|5\d\d|resolve/i.test(err)){v.state='wait';v.at=Date.now()+20000;v.status='';log('„'+v.title+'“: '+t+' Neuer Versuch in 20 Sekunden.',null,'bad')}else{v.state='error';v.status=t}}
  videoSave();merge();videoPump()
