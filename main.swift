@@ -221,6 +221,10 @@ final class Controller:NSObject,WKScriptMessageHandler,NSApplicationDelegate,WKN
  case "store":if let u=storeFile(d["name"] ?? ""){try? fm.createDirectory(at:motor.base,withIntermediateDirectories:true);try? Data((d["text"] ?? "").utf8).write(to:u,options:.atomic)}
  case "web":browser.command(d)
  case "youtube":youtube.command(d)
+ case "fetch":youtube.lookup(d["id"] ?? "",d["url"] ?? "")
+ case "tag":youtube.tag(d)
+ case "tagread":youtube.read(d["path"] ?? "")
+ case "cover":youtube.chooseCover()
  // Welche Ordner sind beim Entpacken neu entstanden?
  case "unpacked":
  let base=URL(fileURLWithPath:d["path"] ?? "/"),since=Date(timeIntervalSince1970:(Double(d["since"] ?? "") ?? 0)/1000-5)

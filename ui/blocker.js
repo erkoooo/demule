@@ -58,7 +58,7 @@ function blockRules(text){
 // Je Liste höchstens 140000 Regeln; Ausnahmen müssen in derselben Liste wie ihre Sperren stehen.
 function blockLists(texts){
  const out={}
- texts.forEach((t,n)=>{const r=blockRules(t);for(const k in r)if(r[k].length)out[k+n]=JSON.stringify(r[k].slice(0,140000))})
+ texts.forEach((t,n)=>{const r=blockRules(t);for(const k in r){const good=r[k].filter(x=>x.action.type!=='ignore-previous-rules'),free=r[k].filter(x=>x.action.type==='ignore-previous-rules');if(good.length)out[k+n]=JSON.stringify([...good.slice(0,145000-free.length),...free])}})
  return out
 }
 if(typeof module!=='undefined')module.exports={blockRules,blockLists}

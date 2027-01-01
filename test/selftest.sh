@@ -11,7 +11,7 @@ for P in 1 2; do
   T=$(date +%s); sleep 1.6; screencapture -x out/start$P.png
   while kill -0 $A 2>/dev/null; do
     B=$(grep -a '^BILD' out/app$P.log | tail -1 | cut -d' ' -f2); [ -n "$B" ] && [ ! -f out/$B.png ] && screencapture -x out/$B.png
-    [ $(($(date +%s)-T)) -gt 480 ] && { echo "FEHLER: Phase $P hängt"; screencapture -x out/haengt$P.png; kill -9 $A; break; }; sleep 0.5
+    [ $(($(date +%s)-T)) -gt 620 ] && { echo "FEHLER: Phase $P hängt"; screencapture -x out/haengt$P.png; kill -9 $A; break; }; sleep 0.5
   done
   echo "== Phase $P nach $(($(date +%s)-T)) s"; cat out/app$P.log
   sleep 1; pgrep -fl JDownloader.jar && { echo "FEHLER: Motor läuft noch"; pkill -9 -f JDownloader.jar; } || echo "OK Motor beendet"
@@ -22,4 +22,5 @@ for f in Mein.Film/Mein.Film.part1.rar Mein.Film/Mein.Film.part2.rar Anderer.Fil
 done
 cat "$HOME/Downloads/demule/skript.txt" && echo " OK Skript lief" || echo "FEHLER Skript lief nicht"
 find "$HOME/Downloads/demule" | head -30
+demule.app/Contents/Resources/tools/ffprobe -v error -show_entries format_tags:stream=codec_name,width -of compact "$HOME/Downloads/demule/"*.mp3
 kill $SRV

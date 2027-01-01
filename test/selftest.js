@@ -27,12 +27,13 @@
  downloads.reveal('l'+one.uuid);await start();ok('Auswahl fortgesetzt',await until(()=>downloads.links.find(l=>l.uuid===one.uuid).running,20))
  downloads.select([]);stop();ok('Stopp',await until(()=>!downloads.links.some(l=>l.running),15),dlState)
  const gone=downloads.links.find(l=>l.name==='Noch.Einer.mkv');downloads.reveal('l'+gone.uuid);removeDownloads();await until(()=>$('ask').open,5);$('ask').querySelector('.right button').click();ok('entfernt',await until(()=>downloads.links.length===3,10))
- show(9);ok('Einstellungen',await until(()=>document.querySelectorAll('#page .opt').length>20,15),document.querySelectorAll('#page .opt').length)
+ cat='Downloads';show(9);ok('Einstellungen',await until(()=>document.querySelectorAll('#page .opt').length===8,15),document.querySelectorAll('#page .opt').length)
  const n=[...document.querySelectorAll('#page .opt')].find(o=>o.textContent.startsWith('Gleichzeitige Downloads')).querySelector('input');n.value=5;n.onchange();ok('gespeichert',await until(async()=>await jd('/config/get',GENERAL,null,'MaxSimultaneDownloads')===5,8))
+ cat='Entpacken';show(9);await until(()=>document.querySelectorAll('#page .opt').length===10,10);say('BILD entpacken');await wait(2500)
  const pw=[...document.querySelectorAll('#page .opt')].find(o=>o.textContent.startsWith('Passwortliste')).querySelector('textarea');pw.value='eins\nzwei';pw.onchange();ok('Passwortliste',await until(async()=>JSON.stringify(await jd('/config/get',UNPACK,UNPACKCFG,'PasswordList'))==='["eins","zwei"]',8),await jd('/config/get',UNPACK,UNPACKCFG,'PasswordList'))
- const s=document.querySelector('#page input[placeholder^=Suchen]');s.value='proxy';s.oninput();await until(()=>/Treffer/.test(s.nextSibling.textContent),10);say('Suche:',s.nextSibling.firstChild?.textContent||'');await wait(500);say('BILD optionen');await wait(2500)
+ cat='Profi';show(9);const s=document.querySelector('#page input[placeholder^=Suchen]');s.value='proxy';s.oninput();await until(()=>/Treffer/.test(s.nextSibling.textContent),10);say('Suche:',s.nextSibling.firstChild?.textContent||'');await wait(500);say('BILD optionen');await wait(2500)
  say('Enums',(await query('.*(IfFileExistsAction|AutoStartDownloadOption|CleanupAfterDownloadAction)$',false)).map(x=>[x.key,x.enumOptions]))
- show(2);await wait(1500);const f=[...document.querySelectorAll('#page input')];f[0].value='deepbrid.com';f[0].oninput();f[2].value='falscherkey';[...document.querySelectorAll('#page fieldset button')][0].click()
+ show(2);await wait(1500);const f=[...document.querySelectorAll('#page fieldset input')];f[0].value='deepbrid.com';f[0].oninput();f[2].value='falscherkey';[...document.querySelectorAll('#page fieldset button')][0].click()
  ok('Konto geprüft',await until(async()=>(await accounts()).some(a=>a.errorString),25),(await accounts()).map(a=>[a.hostname,a.errorString]));await wait(2500);say('BILD konten');await wait(2500)
  for(const a of await accounts())await jd('/accountsV2/removeAccounts',[a.uuid])
  ok('Werbeblocker geladen',await until(()=>/scharf|aufgefrischt/.test(blockerText),60),blockerText)
@@ -50,6 +51,13 @@
  await collect(B+'Mein.Release.2026.German.1080p.zip');await until(()=>grabber.links.length===1,25);grabber.select([]);await confirmLinks(true)
  const erl=setInterval(()=>{if($('ask').open&&/Berechtig/.test($('asktitle').textContent)){say('Frage:',$('askbody').textContent.slice(0,160));$('ask').querySelector('.right button').click()}},400)
  ok('entpackt, Ordner gemerkt',await until(()=>past.some(e=>e.to),60),past.map(e=>[e.name,e.to,e.inner]));await wait(2500);clearInterval(erl);show(5);sharedPick=past.find(e=>e.to);sharedFill();await wait(600);say('BILD shared');await wait(2500)
+ // Musik-Tags mit echten Liedern
+ for(const [title,channel,duration,album] of [['Şımarık','Tarkan - Topic',236,'Ölürüm Sana'],['Du hast','Rammstein - Topic',234,'Sehnsucht'],['Blinding Lights','The Weeknd - Topic',200,'After Hours'],['Firuze','Sezen Aksu - Topic',330,'Firuze'],['Take on Me','a-ha - Topic',225,'Hunting High and Low'],['Nilüfer','Müslüm Gürses - Topic',290],['Roller','Apache 207 - Topic',158],['Bohemian Rhapsody','Queen - Topic',355,'A Night at the Opera'],['Urlaub Strandlied Nummer Acht','Peter Lustighausen - Topic',733]]){
+  const x={title,channel,duration,album};let l=await tagSearch(x,false);if(!l[0]?.sure)l=await tagSearch(x,true);const c=l.find(o=>o.sure);const t=c?await tagFinish(c,l,album):null;say('TAG',title,'=>',t?[tagText(t),t.track,t.cover?'Cover':'ohne Cover',t.from]:['kein sicherer Treffer',l.slice(0,2).map(o=>[o.artist,o.title,+o.s.toFixed(2)])])
+  if(/imar/.test(title)&&t){const v={uuid:'y1',stage:'dl',state:'run',url:'x',title,path:folder+'/probe.mp3',quality:'audio',loaded:1,total:1,finishedDate:0};videos.push(v);tagWrite(v,t);ok('MP3 geschrieben',await until(()=>v.state==='done',30),v.path)
+   await wait(1500);show(5);tagPick(v);ok('Tag-Editor',await until(()=>editing?.f,10),editing?.f?Object.values(editing.f).map(i=>i.value):'');await wait(600);say('BILD tags');await wait(2500);if(editing?.f){editing.f.genre.value='Türk Pop';editorSave();await wait(2500);ok('von Hand geändert',await until(()=>editing?.f?.genre.value==='Türk Pop',10));ok('Cover bleibt',editing.had)}videoDrop([v])}
+ }
+ ok('Klassiker unangetastet',!isTopic({title:'Ismail YK - Bas Gaza (official new new 2007)',channel:'retroklip'}))
  // YouTube
  collect('https://www.youtube.com/watch?v=jNQXAC9IVRw');await until(()=>videos.length&&!videos[0].looking,150);say('YouTube:',videos.map(v=>[v.title,v.offline,v.comment,v.height,v.total]),book.filter(e=>/YouTube/.test(e.x)).map(e=>e.x));videoDrop([...videos])
  await container(['test.dlc',DLC]);ok('DLC',await until(()=>grabber.links.length>=3,40),grabber.links.map(l=>l.name));await jd('/linkgrabberv2/clearList')

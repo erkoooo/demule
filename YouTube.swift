@@ -1,5 +1,6 @@
 import Cocoa
 import WebKit
+import UniformTypeIdentifiers
 
 // Anmeldung bei YouTube in einem eigenen kleinen Fenster. Die Sitzung bleibt auf diesem Mac,
 // getrennt vom Browser, und wird nur für die eigenen YouTube-Downloads benutzt.
@@ -131,6 +132,71 @@ import WebKit
  runs[id]=nil;end(p.terminationStatus,text)
  }
  }
+ // Freie Musikdatenbanken abfragen, nur diese drei
+ func lookup(_ id:String,_ url:String){
+ guard let u=URL(string:url),u.scheme=="https",["api.deezer.com","itunes.apple.com","musicbrainz.org"].contains(u.host ?? "") else{return tell("fetched",[id,""])}
+ var r=URLRequest(url:u);r.timeoutInterval=18;r.setValue("demule/0.6 ( https://github.com/erkoooo )",forHTTPHeaderField:"User-Agent")
+ Task{let d=(try? await URLSession.shared.data(for:r))?.0;tell("fetched",[id,d.map{String(decoding:$0,as:UTF8.self)} ?? ""])}
+ }
+ // Vorhandene Tags und Cover einer Musikdatei lesen
+ private func output(_ tool:String,_ args:[String]) async->Data{
+ await withCheckedContinuation{c in DispatchQueue.global().async{
+ let p=Process(),o=Pipe();p.executableURL=Bundle.main.resourceURL!.appendingPathComponent("tools/"+tool);p.arguments=args;p.standardInput=FileHandle.nullDevice;p.standardOutput=o;p.standardError=FileHandle.nullDevice
+ do{try p.run()}catch{c.resume(returning:Data());return}
+ let d=o.fileHandleForReading.readDataToEndOfFile();p.waitUntilExit();c.resume(returning:d)
+ }}
+ }
+ func picture(_ data:Data)->String{
+ guard let i=NSImage(data:data),i.size.width>0 else{return ""}
+ let r=NSBitmapImageRep(bitmapDataPlanes:nil,pixelsWide:300,pixelsHigh:300,bitsPerSample:8,samplesPerPixel:4,hasAlpha:true,isPlanar:false,colorSpaceName:.deviceRGB,bytesPerRow:0,bitsPerPixel:0)!
+ NSGraphicsContext.saveGraphicsState();NSGraphicsContext.current=NSGraphicsContext(bitmapImageRep:r)
+ let k=max(300/i.size.width,300/i.size.height),w=i.size.width*k,h=i.size.height*k;i.draw(in:NSRect(x:(300-w)/2,y:(300-h)/2,width:w,height:h));NSGraphicsContext.restoreGraphicsState()
+ return r.representation(using:.jpeg,properties:[.compressionFactor:0.85]).map{"data:image/jpeg;base64,"+$0.base64EncodedString()} ?? ""
+ }
+ func read(_ path:String){
+ guard path.hasPrefix("/"),fm.fileExists(atPath:path) else{return tell("log","Die Datei gibt es nicht mehr an diesem Ort.")}
+ Task{
+ let info=await output("ffprobe",["-v","error","-show_format","-show_streams","-of","json",path])
+ let cover=await output("ffmpeg",["-v","error","-i",path,"-an","-frames:v","1","-c:v","mjpeg","-f","image2pipe","-"])
+ tell("tagRead",[path,String(decoding:info,as:UTF8.self),cover.isEmpty ? "":picture(cover)])
+ }
+ }
+ func chooseCover(){
+ let p=NSOpenPanel();p.allowedContentTypes=[.image]
+ if p.runModal() == .OK,let u=p.url,let d=try? Data(contentsOf:u){tell("coverPicked",[u.path,picture(d)])}
+ }
+ func tag(_ d:[String:String]){
+ let id=d["id"] ?? "",old=URL(fileURLWithPath:d["path"] ?? "/"),ext=old.pathExtension.lowercased()
+ Task{
+ let dir=fm.temporaryDirectory.appendingPathComponent("demule-"+UUID().uuidString);try? fm.createDirectory(at:dir,withIntermediateDirectories:true)
+ defer{try? fm.removeItem(at:dir)}
+ var cover:URL?
+ let want=d["cover"] ?? "";var raw:Data?
+ if want.hasPrefix("file:/"){raw=try? Data(contentsOf:URL(fileURLWithPath:String(want.dropFirst(5))))}
+ else if let u=URL(string:want),u.scheme=="https",let (data,res)=try? await URLSession.shared.data(from:u),(res as? HTTPURLResponse)?.statusCode==200{raw=data}
+ if ext != "opus",ext != "ogg",let data=raw,let rep=NSBitmapImageRep(data:data),let jpg=rep.representation(using:.jpeg,properties:[.compressionFactor:0.9]){
+ let f=dir.appendingPathComponent("cover.jpg");if (try? jpg.write(to:f)) != nil{cover=f}
+ }
+ let out=dir.appendingPathComponent("neu."+ext)
+ var a=["-v","error","-y","-i",old.path]
+ if let cover{a+=["-i",cover.path,"-map","0:a","-map","1:v","-c","copy","-disposition:v","attached_pic","-metadata:s:v","title=Album cover","-metadata:s:v","comment=Cover (front)"]}else{a+=["-map",d["keep"]=="1" ? "0":"0:a","-c","copy"]}
+ a+=["-map_metadata","-1"];if ext=="mp3"{a+=["-id3v2_version","3"]}
+ for k in ["title","artist","album","album_artist","date","genre","track"]{if let v=d[k],!v.isEmpty{a+=["-metadata",k+"="+v]}}
+ let p=Process(),err=Pipe();p.executableURL=Bundle.main.resourceURL!.appendingPathComponent("tools/ffmpeg");p.arguments=a+[out.path];p.standardInput=FileHandle.nullDevice;p.standardError=err;p.standardOutput=FileHandle.nullDevice
+ do{
+ try p.run();var text="";for try await l in err.fileHandleForReading.bytes.lines{text+=l+" "}
+ await withCheckedContinuation{(c:CheckedContinuation<Void,Never>) in DispatchQueue.global().async{p.waitUntilExit();c.resume()}}
+ guard p.terminationStatus==0,fm.fileExists(atPath:out.path) else{return tell("tagDone",[id,old.path,0,String(text.prefix(200))] as [Any])}
+ let name=(d["name"] ?? "").isEmpty ? old.deletingPathExtension().lastPathComponent:d["name"]!,home=old.deletingLastPathComponent()
+ var new=home.appendingPathComponent(name+"."+ext),n=2
+ while new.path != old.path && fm.fileExists(atPath:new.path) && new.path.lowercased() != old.path.lowercased(){new=home.appendingPathComponent(name+" ("+String(n)+")."+ext);n+=1}
+ _=try fm.replaceItemAt(old,withItemAt:out)
+ if new.path != old.path{try fm.moveItem(at:old,to:new)}
+ let size=((try? fm.attributesOfItem(atPath:new.path)[.size]) as? NSNumber)?.int64Value ?? 0
+ tell("tagDone",[id,new.path,size,""] as [Any])
+ }catch{tell("tagDone",[id,old.path,0,error.localizedDescription] as [Any])}
+ }
+ }
  func stop(_ id:String){if let p=runs.removeValue(forKey:id),p.isRunning{p.terminate()}}
  func stopAll(){for id in Array(runs.keys){stop(id)}}
  private func reason(_ t:String)->String{
@@ -154,15 +220,16 @@ import WebKit
  case "load":
  guard URL(string:url)?.scheme?.hasPrefix("http")==true,let dir=d["dir"],dir.hasPrefix("/") else{return}
  try? fm.createDirectory(atPath:dir,withIntermediateDirectories:true)
- var file="",last=Date.distantPast
+ var file="",info="",last=Date.distantPast
  let args=(d["args"] ?? "").components(separatedBy:"\n").filter{!$0.isEmpty}
- run(id,args+["--newline","--progress","--no-playlist","--no-warnings","-N","4","--no-mtime","--progress-template","download:DM|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s","--progress-template","postprocess:DP|%(info.postprocessor)s","--print","after_move:DF|%(filepath)s","-o",dir.replacingOccurrences(of:"%",with:"%%")+"/"+(d["nr"] ?? "")+"%(title).180B.%(ext)s","--",url],line:{ [self] l in
+ run(id,args+["--newline","--progress","--no-playlist","--no-warnings","-N","4","--no-mtime","--progress-template","download:DM|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s","--progress-template","postprocess:DP|%(info.postprocessor)s","--print","after_move:DF|%(filepath)s","--print","after_move:DI|%(.{title,track,artist,artists,album,release_year,channel,uploader,duration,thumbnail})j","-o",dir.replacingOccurrences(of:"%",with:"%%")+"/"+(d["nr"] ?? "")+"%(title).180B.%(ext)s","--",url],line:{ [self] l in
  if l.hasPrefix("DF|"){file=String(l.dropFirst(3))}
+ else if l.hasPrefix("DI|"){info=String(l.dropFirst(3))}
  else if l.hasPrefix("DM|"){if Date().timeIntervalSince(last)>0.4{last=Date();tell("ytProgress",[id,l])}}
  else if l.hasPrefix("DP|"){tell("ytProgress",[id,l])}
  },end:{ [self] code,err in
  let size=((try? fm.attributesOfItem(atPath:file)[.size]) as? NSNumber)?.int64Value ?? 0
- tell("ytDone",[id,code==0 ? file:"",size,code==0 ? "":reason(err)] as [Any])
+ tell("ytDone",[id,code==0 ? file:"",size,code==0 ? "":reason(err),info] as [Any])
  })
  default:break
  }
