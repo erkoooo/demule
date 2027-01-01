@@ -3,9 +3,9 @@
 <key>CFBundleIdentifier</key><string>local.demule.classic</string>
 <key>CFBundleExecutable</key><string>demule</string>
 <key>CFBundleIconFile</key><string>demule.icns</string>
-<key>CFBundleDisplayName</key><string>deMule</string><key>CFBundleName</key><string>deMule</string>
+<key>CFBundleDisplayName</key><string>deMule</string><key>LSMinimumSystemVersion</key><string>12.0</string><key>CFBundleName</key><string>deMule</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>13</string>
-<key>CFBundleShortVersionString</key><string>0.6.0</string>
+<key>CFBundleVersion</key><string>14</string>
+<key>CFBundleShortVersionString</key><string>0.6.1</string>
 <key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoads</key><true/></dict>
 </dict></plist>

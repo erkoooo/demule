@@ -33,5 +33,35 @@ jobs:
           cd out && git init -q -b dmg && git add -A
           git -c user.name=demule -c user.email=demule@users.noreply.github.com commit -qm "Bau ${GITHUB_SHA::7}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dmg
+          path: deMule.dmg
+          retention-days: 2
       - if: steps.test.outcome != 'success'
         run: exit 1
+  # Dieselbe App auf einem Intel-Mac
+  intel:
+    needs: dmg
+    if: always()
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: dmg
+      - name: Selbsttest
+        run: |
+          mkdir -p out listen
+          hdiutil attach -quiet -mountpoint /tmp/dm deMule.dmg
+          cp -R /tmp/dm/deMule.app .
+          file deMule.app/Contents/MacOS/demule; sw_vers
+          touch listen/easylist.txt
+          bash test/selftest.sh 2>&1 | tee out/selftest.log || true
+      - name: Ablegen
+        if: always()
+        run: |
+          cd out && git init -q -b intel && git add -A
+          git -c user.name=demule -c user.email=demule@users.noreply.github.com commit -qm "Intel ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" intel

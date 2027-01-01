@@ -88,7 +88,7 @@ import UniformTypeIdentifiers
  if have,parts.count==2,Date().timeIntervalSince1970-(Double(parts[1]) ?? 0)<86400 || !runs.isEmpty{return true}
  if !have{tell("youtubeNote","Der Esel holt einmalig das YouTube-Werkzeug …")}
  do{
- if !fm.isExecutableFile(atPath:deno.path){try await unzip("https://github.com/denoland/deno/releases/latest/download/deno-aarch64-apple-darwin.zip",into:"deno")}
+ if !fm.isExecutableFile(atPath:deno.path){try await unzip("https://github.com/denoland/deno/releases/latest/download/deno-"+(chip=="arm64" ? "aarch64":"x86_64")+"-apple-darwin.zip",into:"deno")}
  let tag=await latest()
  if !fm.isExecutableFile(atPath:ytdlp.path) || (tag != nil && tag != parts.first){
  try await unzip("https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_macos.zip",into:"yt-dlp")
@@ -118,7 +118,7 @@ import UniformTypeIdentifiers
  let login=await session()
  let p=Process(),out=Pipe(),err=Pipe()
  p.executableURL=ytdlp
- p.arguments=["--ignore-config","--no-cache-dir","--js-runtimes","deno:"+deno.path,"--ffmpeg-location",Bundle.main.resourceURL!.appendingPathComponent("tools").path]+(login.map{["--cookies",$0.path]} ?? [])+args
+ p.arguments=["--ignore-config","--no-cache-dir","--js-runtimes","deno:"+deno.path,"--ffmpeg-location",Bundle.main.resourceURL!.appendingPathComponent("tools-"+chip).path]+(login.map{["--cookies",$0.path]} ?? [])+args
  p.standardInput=FileHandle.nullDevice;p.standardOutput=out;p.standardError=err
  p.environment=["PATH":"/usr/bin:/bin","HOME":NSHomeDirectory(),"LANG":"en_US.UTF-8","TMPDIR":NSTemporaryDirectory()]
  do{try p.run()}catch{return end(-1,error.localizedDescription)}
@@ -141,7 +141,7 @@ import UniformTypeIdentifiers
  // Vorhandene Tags und Cover einer Musikdatei lesen
  private func output(_ tool:String,_ args:[String]) async->Data{
  await withCheckedContinuation{c in DispatchQueue.global().async{
- let p=Process(),o=Pipe();p.executableURL=Bundle.main.resourceURL!.appendingPathComponent("tools/"+tool);p.arguments=args;p.standardInput=FileHandle.nullDevice;p.standardOutput=o;p.standardError=FileHandle.nullDevice
+ let p=Process(),o=Pipe();p.executableURL=Bundle.main.resourceURL!.appendingPathComponent("tools-"+chip+"/"+tool);p.arguments=args;p.standardInput=FileHandle.nullDevice;p.standardOutput=o;p.standardError=FileHandle.nullDevice
  do{try p.run()}catch{c.resume(returning:Data());return}
  let d=o.fileHandleForReading.readDataToEndOfFile();p.waitUntilExit();c.resume(returning:d)
  }}
@@ -189,7 +189,7 @@ import UniformTypeIdentifiers
  let sheet=dir.appendingPathComponent("tags.txt");try? Data(meta.utf8).write(to:sheet)
  let at=cover==nil ? 1:2;if let n=a.firstIndex(of:"-map"){a.insert(contentsOf:["-f","ffmetadata","-i",sheet.path],at:n)}
  a+=["-map_metadata",String(at)];if ext=="opus" || ext=="ogg"{a+=["-map_metadata:s:a:0",String(at)+":g"]}
- let p=Process(),err=Pipe();p.executableURL=Bundle.main.resourceURL!.appendingPathComponent("tools/ffmpeg");p.arguments=a+[out.path];p.standardInput=FileHandle.nullDevice;p.standardError=err;p.standardOutput=FileHandle.nullDevice
+ let p=Process(),err=Pipe();p.executableURL=Bundle.main.resourceURL!.appendingPathComponent("tools-"+chip+"/ffmpeg");p.arguments=a+[out.path];p.standardInput=FileHandle.nullDevice;p.standardError=err;p.standardOutput=FileHandle.nullDevice
  do{
  try p.run();var text="";for try await l in err.fileHandleForReading.bytes.lines{text+=l+" "}
  await withCheckedContinuation{(c:CheckedContinuation<Void,Never>) in DispatchQueue.global().async{p.waitUntilExit();c.resume()}}

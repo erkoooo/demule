@@ -1,4 +1,4 @@
-deMule • Apple Silicon • macOS 13+
+deMule • Apple- und Intel-Chips • macOS 12+
 Oberfläche im eMule-Stil. Die Arbeit macht JDownloader, der unsichtbar im Hintergrund läuft.
 
 Browser.swift  kleiner Browser mit Werbeblocker, YouTube.swift  YouTube-Downloads, Anmeldung und Musik-Tags

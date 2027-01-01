@@ -3,10 +3,10 @@
 set -u
 cd "$(dirname "$0")/.."
 mkdir -p out; rm -rf selftest.app; cp -R deMule.app selftest.app
-swiftc -D SELFTEST -target arm64-apple-macosx13.0 main.swift Browser.swift YouTube.swift -o selftest.app/Contents/MacOS/demule || exit 1
+swiftc -D SELFTEST -target $(uname -m)-apple-macosx12.0 main.swift Browser.swift YouTube.swift -o selftest.app/Contents/MacOS/demule || exit 1
 codesign -f -s - selftest.app
 python3 test/server.py > out/server.log 2>&1 & SRV=$!
-mkdir -p "$HOME/Downloads/demule"; deMule.app/Contents/Resources/tools/ffmpeg -v error -y -f lavfi -i sine=440:d=3 "$HOME/Downloads/demule/probe.mp3"
+mkdir -p "$HOME/Downloads/demule"; deMule.app/Contents/Resources/tools-$(uname -m)/ffmpeg -v error -y -f lavfi -i sine=440:d=3 "$HOME/Downloads/demule/probe.mp3"
 cp "$HOME/Downloads/demule/probe.mp3" "$HOME/Downloads/demule/eins.mp3"; cp "$HOME/Downloads/demule/probe.mp3" "$HOME/Downloads/demule/zwei.mp3"
 PROBE=$(curl -s "https://www.youtube.com/oembed?format=json&url=https://www.youtube.com/watch?v=dHbqvXZoWeM" | python3 -c 'import json,sys
 try: print(json.dumps({k:v for k,v in json.load(sys.stdin).items() if k!="html"}))
@@ -28,11 +28,12 @@ for f in Mein.Film/Mein.Film.part1.rar Mein.Film/Mein.Film.part2.rar Anderer.Fil
 done
 cat "$HOME/Downloads/demule/skript.txt" && echo " OK Skript lief" || echo "FEHLER Skript lief nicht"
 find "$HOME/Downloads/demule" | head -30
-deMule.app/Contents/Resources/tools/ffprobe -v error -show_entries format_tags:stream=codec_name,width -of compact "$HOME/Downloads/demule/"*.mp3
+deMule.app/Contents/Resources/tools-$(uname -m)/ffprobe -v error -show_entries format_tags:stream=codec_name,width -of compact "$HOME/Downloads/demule/"*.mp3
 python3 - <<"P"
 import glob,os
 for f in glob.glob(os.path.expanduser("~/Downloads/demule/*.mp3")):
     d=open(f,"rb").read()
     if b"T\xc3\xbcrk" in d or "Türk".encode("utf-16-le") in d:print("OK Umlaute sauber gespeichert")
 P
+Y="$HOME/Library/Application Support/demule/youtube"; for f in "$Y/deno/deno" "$Y/yt-dlp/yt-dlp_macos"; do echo "$(basename "$f") $(lipo -archs "$f") ab macOS: $(vtool -show-build "$f" | awk '/minos|^ *version/{print $2}' | tr "\n" " ")"; "$f" --version | head -1; done
 kill $SRV

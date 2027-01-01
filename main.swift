@@ -5,6 +5,12 @@ import UniformTypeIdentifiers
 // demule ist die Oberfläche. Die Arbeit macht JDownloader, der unsichtbar im Hintergrund läuft
 // und über seine lokale Schnittstelle gesteuert wird. Die ganze Bedienlogik steht in ui/app.js.
 let fm=FileManager.default
+// Java und FFmpeg liegen für beide Chips bei
+#if arch(arm64)
+let chip="arm64"
+#else
+let chip="x86_64"
+#endif
 enum FrameStyle:String, CaseIterable {case xp, vista, platinum, aqua}
 
 @MainActor final class Motor {
@@ -58,7 +64,7 @@ enum FrameStyle:String, CaseIterable {case xp, vista, platinum, aqua}
  private func launch(){
  guard !quitting else{return}
  let p=Process(),began=Date()
- p.executableURL=Bundle.main.resourceURL!.appendingPathComponent("java/bin/java")
+ p.executableURL=Bundle.main.resourceURL!.appendingPathComponent("java-"+chip+"/bin/java")
  p.arguments=["-Xmx1g","-Djava.awt.headless=true","-jar",jar.path,"-norestart"]
  p.currentDirectoryURL=dir
  p.standardInput=FileHandle.nullDevice;p.standardOutput=FileHandle.nullDevice;p.standardError=FileHandle.nullDevice
