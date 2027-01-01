@@ -799,7 +799,7 @@ function videoAdd(urls,run){
  for(const url of [...new Set(urls.map(videoClean))]){
   if(videos.some(v=>v.url===url&&v.state!=='done'&&!v.offline)){log('Dieses Video ist schon in der Liste.');continue}
   const v={uuid:'y'+(++videoId),stage:'grab',state:'wait',url,title:'YouTube-Video wird geprüft …',looking:true,addedDate:Date.now(),loaded:0,total:0,run,tries:0,quality:settings.ytMode==='music'?'audio':''}
-  videos.push(v);log('YouTube-Link wird geprüft …');send('youtube',{cmd:'probe',id:v.uuid,url});videoPeek(v)
+  videos.push(v);log('YouTube-Link wird geprüft …');send('youtube',{cmd:'probe',id:'p'+v.uuid,url});videoPeek(v)
  }
  merge()
 }
@@ -807,7 +807,11 @@ function videoAdd(urls,run){
 async function videoPeek(v){
  setTimeout(()=>{if(v.looking)log('YouTube lässt sich Zeit'+(settings.youtube?'':' (du bist in deMule nicht bei YouTube angemeldet)')+'. Der Esel wartet weiter.')},25000)
  if(!/[?&]v=|youtu\.be\/|\/shorts\//.test(v.url))return
- const d=await fetchJson('https://www.youtube.com/oembed?format=json&url='+encodeURIComponent(v.url));if(d?.title&&v.looking){v.title=d.title;merge()}
+ const d=await fetchJson('https://www.youtube.com/oembed?format=json&url='+encodeURIComponent(v.url));if(!d?.title||!v.looking||!videos.includes(v))return
+ v.title=d.title
+ // Das Video gibt es. Also gleich laden lassen; Größe und Qualität trägt die Prüfung nach
+ if(settings.ytMode!=='both'){v.looking=false;v.early=true;log('YouTube: „'+v.title+'“ gefunden.',null,'ok');if(v.run)v.stage='dl';videoSave();videoPump()}
+ merge()
 }
 function videoFault(t){
  if(/confirm your age|age.restricted|inappropriate/i.test(t))return 'Video mit Altersgrenze. Unter Servers bei YouTube anmelden, dann geht es.'
@@ -818,7 +822,8 @@ function videoFault(t){
  return t.slice(0,220)
 }
 async function ytInfo([id,json,err]){
- const v=videos.find(v=>v.uuid===id);if(!v)return
+ const v=videos.find(v=>'p'+v.uuid===id);if(!v)return
+ const early=v.early;v.early=false;if(early&&['run','done'].includes(v.state))return
  v.looking=false;let d;try{d=JSON.parse(json)}catch{}
  if(!d){v.offline=true;v.title='YouTube – '+v.url.replace(/^https?:\/\/(www\.)?/,'');v.comment=videoFault(err||'Keine Antwort');log('YouTube: '+v.comment,null,'bad');videoSave();return merge()}
  if(d._type==='playlist'){
@@ -834,7 +839,7 @@ async function ytInfo([id,json,err]){
   const f=d.formats||[],b=x=>x.filesize||x.filesize_approx||(x.tbr&&v.duration?x.tbr*125*v.duration:0),snd=Math.max(0,...f.filter(x=>x.vcodec==='none'&&x.acodec!=='none').map(b)),pic=f.filter(x=>x.vcodec&&x.vcodec!=='none'&&x.height)
   v.height=Math.max(0,...pic.map(x=>Math.min(x.height,x.width||x.height)));v.sizes={audio:snd}
   for(const [q] of QUALITY)if(q!=='audio'){const ok=pic.filter(x=>q==='best'||Math.min(x.height,x.width||x.height)<=+q),top=Math.max(0,...ok.map(x=>x.height));v.sizes[q]=Math.max(0,...ok.filter(x=>x.height===top).map(b))+snd}
-  videoMeasure(v);log('YouTube: „'+v.title+'“ gefunden'+(v.height?', bis '+v.height+'p':'')+'.',null,'ok');if(v.run)v.stage='dl'
+  videoMeasure(v);if(!early)log('YouTube: „'+v.title+'“ gefunden'+(v.height?', bis '+v.height+'p':'')+'.',null,'ok');if(v.run)v.stage='dl'
   if(settings.ytMode==='both'&&!v.quality){const m={...v,uuid:'y'+(++videoId),quality:'audio'};videoMeasure(m);videos.splice(videos.indexOf(v)+1,0,m)}
  }
  videoSave();merge();videoPump()
@@ -849,7 +854,7 @@ function videoPump(){
  for(const v of videos){
   if(n>=settings.ytParallel)break
   if(v.stage!=='dl'||v.state!=='wait'||v.at>Date.now())continue
-  n++;v.state='run';v.status='Verbindet …';v.base=0;v.part=0;v.at=0
+  n++;if(v.early)send('youtube',{cmd:'stop',id:'p'+v.uuid});v.state='run';v.status='Verbindet …';v.base=0;v.part=0;v.at=0
   const q=v.quality||settings.ytQuality,args=q==='audio'?['-f','ba/b','-x','--audio-format',settings.ytAudio]:['-f',q==='best'?'bv*+ba/b':'bv*[height<='+q+']+ba/b[height<='+q+']/b','--merge-output-format','mp4/mkv'];if(v.force)args.push('--force-overwrites')
   if(settings.ytCover&&!(q==='audio'&&settings.ytTags))args.push('--embed-metadata',...(q==='audio'&&settings.ytAudio==='opus'?[]:['--embed-thumbnail','--convert-thumbnails','jpg']))
   if(settings.ytSubs&&q!=='audio')args.push('--write-subs','--embed-subs','--sub-langs',settings.ytLang.replace(/[^\w,.*-]/g,''))
@@ -858,7 +863,7 @@ function videoPump(){
  videoSave()
 }
 function videoHold(list){for(const v of list)if(['run','wait'].includes(v.state)&&v.stage==='dl'){if(v.state==='run')send('youtube',{cmd:'stop',id:v.uuid});v.state='pause';v.speed=0;v.status=''}videoPump();merge()}
-function videoDrop(list,files){for(const v of list){send('youtube',{cmd:'stop',id:v.uuid});if(files&&v.path)send('trash',{path:v.path});const i=videos.indexOf(v);if(i>=0)videos.splice(i,1)}videoSave();videoPump();merge()}
+function videoDrop(list,files){for(const v of list){send('youtube',{cmd:'stop',id:v.uuid});send('youtube',{cmd:'stop',id:'p'+v.uuid});if(files&&v.path)send('trash',{path:v.path});const i=videos.indexOf(v);if(i>=0)videos.splice(i,1)}videoSave();videoPump();merge()}
 function ytProgress([id,t]){
  const v=videos.find(v=>v.uuid===id);if(!v||v.state!=='run')return
  const [k,a,b,c,sp,eta]=t.split('|'),n=x=>+x>0?+x:0
@@ -1367,6 +1372,6 @@ function scriptFile([name,text]){
  try{const d=JSON.parse(text);for(const x of Array.isArray(d)?d:d.scripts||[d])if(x&&typeof x.script==='string')add.push({...STARTER,...x,id:Date.now()+add.length})}catch{add=[{...STARTER,name:name.replace(/\.\w+$/,''),script:text,id:Date.now()}]}
  if(!add.length)return log(name+' enthält kein Skript.');scripts.push(...add);scriptAt=scripts.length-1;scriptSave(many(add.length,'Skript','Skripte')+' aus '+name+' geladen.')
 }
-log('deMule v0.6.8. Der Esel ist zurück!')
+log('deMule v0.6.9. Der Esel ist zurück!')
 send('load')
 
