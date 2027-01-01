@@ -9,16 +9,9 @@
 - Messages: Der Esel meldet alles, was klappt und was schiefgeht, in kurzen Sätzen.
 - Ausgeliefert wird nur ein DMG, und erst wenn die App wirklich gut ist.
 
-## Etappe 1 – Downloads steuern
-Mehrfachauswahl, Start, Pause, Stopp, Fortsetzen, von vorn laden, Entfernen, Warteschlange, Liste bleibt erhalten, neue Versuche bei Fehlern, Restzeit, Key im Schlüsselbund, echte Dateinamen, mehr Meldungen.
-
-## Etappe 2 – Linksammler und Pakete
-Größe und online/offline vor dem Start, part1/part2 als ein Paket, Reihenfolge und Priorität, kopierte Links erkennen (abschaltbar).
-
-## Etappe 3 – Entpacken und Einstellungen
-Automatisch entpacken mit Passwortliste, Archive danach löschen (wählbar), Tempolimit, Zielordner pro Paket, doppelte Dateien, alles in Options.
+- Der Motor ist der echte JDownloader, unsichtbar im Hintergrund. demule ist nur das Gesicht davor.
 
 ## Weggelassen
-Plugins für einzelne Hoster, Router-Reconnect, Fernsteuerung.
+Router-Reconnect und Fernsteuerung in der Oberfläche (unter „Alle Einstellungen“ trotzdem erreichbar).
 
 ## Neue Ideen

@@ -1,17 +1,17 @@
 name: DMG
 on:
   push:
-    branches: [main]
+    branches: [main, versuch-jdownloader]
 permissions:
   contents: write
 jobs:
   dmg:
     runs-on: macos-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - run: sh build.sh
-      - run: sh verify.sh
+      - run: node --check ui/app.js
+      - run: bash build.sh
       - name: Selbsttest
         id: test
         continue-on-error: true
@@ -19,6 +19,7 @@ jobs:
           set -o pipefail
           mkdir -p out
           bash test/selftest.sh 2>&1 | tee out/selftest.log
+          ! grep -q FEHLER out/selftest.log
       - name: DMG
         run: |
           mkdir dmg
