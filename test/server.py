@@ -11,7 +11,7 @@ class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         print(self.path,self.headers.get('Range','-'),flush=True)
         if self.path.startswith('/web'):
-            b=("""<!DOCTYPE html><title>Testseite</title><h1>Testseite</h1><div class="adsbygoogle" id="ad" style="height:50px;width:300px;background:red">WERBUNG</div>
+            b=("""<!DOCTYPE html><title>Testseite</title><h1>Testseite</h1><div class="adsbygoogle2" id="ad" style="height:50px;width:300px;background:red">WERBUNG</div>
 <iframe name="x" style="display:none"></iframe><form id="cnl" target="x" method="POST" action="http://127.0.0.1:9666/flash/addcrypted2"><input type="hidden" name="jk" value="function f(){ return '%s';}"><input type="hidden" name="crypted" value="%s"><input type="hidden" name="source" value="http://127.0.0.1:8123/web"></form>
 <script>setTimeout(()=>{const s=document.createElement('script');s.src='https://securepubads.g.doubleclick.net/tag/js/gpt.js';s.onload=()=>fin('durch');s.onerror=()=>fin('blockiert');document.head.append(s)},300)
 function fin(x){window.open('http://popup.test/');setTimeout(()=>{location.href='/ergebnis?script='+x+'&ad='+getComputedStyle(document.getElementById('ad')).display},300);document.getElementById('cnl').submit()}</script>"""%(K,C)).encode()

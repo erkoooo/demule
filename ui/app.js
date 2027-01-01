@@ -58,7 +58,7 @@ function stylePicker(parent){
  const list=box.querySelector('.styles')
  for(const [key,label] of Object.entries(frameStyles)){
   const option=document.createElement('label')
-  option.innerHTML='<span aria-hidden="true" class="sample frame" data-style="'+key+'"><span class="chrome"><b>demule</b><i class="min"></i><i class="zoom"></i><i class="close"></i></span></span><input type="radio" name="style" value="'+key+'"><span>'+label+'</span>'
+  option.innerHTML='<span aria-hidden="true" class="sample frame" data-style="'+key+'"><span class="chrome"><b>deMule</b><i class="min"></i><i class="zoom"></i><i class="close"></i></span></span><input type="radio" name="style" value="'+key+'"><span>'+label+'</span>'
   const input=option.querySelector('input')
   input.checked=document.body.dataset.style===key
   input.onchange=()=>{if(input.checked)setFrame(key)}
@@ -109,7 +109,7 @@ function messagesPage(p){
  const fill=()=>{const list=book.filter(bookFits);l.replaceChildren(...list.slice(-1500).map(bookLine));if(!list.length)l.textContent='Nichts dabei.';l.scrollTop=l.scrollHeight}
  sel.onchange=()=>{bookKind=sel.value;fill()};find.oninput=()=>{bookText=find.value.trim().toLowerCase();fill()}
  const b=(t,f)=>{const x=el('button',t);x.onclick=f;return x}
- bar.append(sel,find,b('Kopieren',()=>{send('copy',{text:bookDump()});log('Protokoll kopiert.')}),b('Speichern …',()=>send('export',{name:'demule-Protokoll.txt',text:bookDump()})),b('Leeren',()=>{book=[];$('events').replaceChildren();send('store',{name:'protokoll',text:'[]'});fill()}))
+ bar.append(sel,find,b('Kopieren',()=>{send('copy',{text:bookDump()});log('Protokoll kopiert.')}),b('Speichern …',()=>send('export',{name:'deMule-Protokoll.txt',text:bookDump()})),b('Leeren',()=>{book=[];$('events').replaceChildren();send('store',{name:'protokoll',text:'[]'});fill()}))
  p.append(bar,l);fill()
 }
 function bookDump(){return book.filter(bookFits).map(e=>new Date(e.t).toLocaleString('de-CH')+'  '+e.x).join('\n')}
@@ -840,9 +840,17 @@ async function tagFinish(c,list,wanted){
  return t
 }
 const isTopic=x=>/\s-\s(topic|thema|konu|sujet|tema|argomento|temat|onderwerp|тема)$/i.test(x?.channel||x?.uploader||'')||!!(x?.track&&x?.album)
+// Offiziell ist auch: Kanal heißt wie der Interpret und der Titel ist sauber („Interpret - Lied“,
+// höchstens mit „Official Audio“). Titel mit Video, Klip, new, Jahreszahl usw. bleiben, wie sie sind.
+function isOfficial(x){
+ if(isTopic(x))return true
+ const t=String(x?.title||'').replace(/[\[(]\s*official audio\s*[\])]/i,'').trim(),p=t.split(/\s+[-–—]\s+/),who=plainWords(channelName(x?.channel||x?.uploader)).join('')
+ if(p.length!==2||!who||/[\[\]|#!]|\b(19|20)\d\d\b/.test(t)||plainWords(tagClean(t)).join()!==plainWords(t).join()||/\b(new|neu|yeni|klip|clip|video|canlı|live|mix|album|full)\b/i.test(t))return false
+ return p.some(a=>plainWords(a.replace(/\b(feat|ft)\b.*$/i,'')).join('')===who)
+}
 function tagQueue(v){
  const x=v.info
- if(!isTopic(x)){tagWrite(v,{title:x.title||v.title,cover:x.thumbnail||''},true);return}
+ if(!isOfficial(x)){tagWrite(v,{title:x.title||v.title,cover:x.thumbnail||''},true);return}
  tagChain=tagChain.then(async()=>{
   let c=null
   try{let list=await tagSearch(x,false);if(!list[0]?.sure)list=await tagSearch(x,true);c=list.find(o=>o.sure);if(c)c=await tagFinish(c,list,x.album)}catch(e){}
@@ -927,6 +935,7 @@ async function whereTo(){try{return await jd('/config/get',UNPACK,UNPACKCFG,'Cus
 function unpackedTo([key,to,inner]){const e=past.find(x=>x.key===key);if(!e)return;e.to=to;e.inner=inner.slice(0,60);stats.unpacked++;pastSave();log('„'+e.name+'“ entpackt nach '+to,null,'ok');joke('unpack');if(page===5)sharedFill()}
 let sharedKind='alle',sharedText='',sharedPick=null
 function sharedPage(p){
+ editing=null
  const bar=el('div',null,'row'),sel=el('select'),find=el('input'),b=(t,f)=>{const x=el('button',t);x.onclick=f;return x}
  for(const [v,t] of [['alle','Alles'],['to','Entpackte Ordner'],['file','Nur Dateien'],['music','Musik']]){const o=el('option',t);o.value=v;sel.append(o)};sel.value=sharedKind;sel.onchange=()=>{sharedKind=sel.value;sharedFill()}
  find.placeholder='Suchen';find.value=sharedText;find.oninput=()=>{sharedText=find.value.toLowerCase();sharedFill()}
@@ -947,7 +956,7 @@ function sharedFill(){
   row.onmousedown=()=>{sharedPick=e;for(const x of t.rows)x.classList.toggle('sel',x===row);sharedInside()};row.ondblclick=()=>sharedOpen(e)
   row.oncontextmenu=v=>{v.preventDefault();openMenu(v,'Shared Files',[{icon:'open',label:'Zielordner öffnen',bold:true,fn:()=>sharedOpen(e)},{icon:'links',label:'Ordner der Archive öffnen',fn:()=>send('folder',{path:e.saveTo})},{icon:'comment',label:'Tags bearbeiten …',off:!(e.files.length===1&&isMusic(e.files[0])&&!e.to),fn:()=>{sharedPick=e;sharedFill()}},{icon:'preview',label:'Datei öffnen',off:!e.path,fn:()=>send('launch',{path:e.path})},null,{icon:'cancel',label:'Aus dem Verlauf nehmen',fn:()=>{past=past.filter(x=>x!==e);pastSave();sharedFill()}}])}
  }
- if(!list.length)t.insertRow().insertCell().textContent='Noch nichts geladen.';sharedInside()
+ if(!list.length)t.insertRow().insertCell().textContent='Noch nichts geladen.';if(!editing)sharedInside()
 }
 const isMusic=n=>/\.(mp3|m4a|opus|flac|ogg)$/i.test(n||'')
 let editing=null
@@ -1087,7 +1096,7 @@ function optionsPage(p){
   const f=box('Allgemein');pickDir(f,'Download-Ordner',folder,'standard');tick(f,'Kopierte Links automatisch erkennen','clipboard',on=>{send('clipboard',{on:on?'1':'0'});log(on?'Kopierte Links werden ab jetzt erkannt.':'Kopierte Links werden nicht mehr beachtet.')});tick(f,'Neue Links sofort laden','autostart')
   const u=box('Updates'),t=el('p',updateText());t.id='updtext';const b=el('button','Jetzt nachsehen');b.onclick=()=>checkUpdate(true);u.append(t,el('p','Updates kommen von selbst und leise, nie während eines Downloads.'),b)
  }
- if(cat==='YouTube'){const f=box('Was geholt wird');pick(f,'Einzelne Videos laden als','ytMode',[['video','Video'],['music','Musik'],['both','Beides']]);pick(f,'Playlists laden als','ytList',[['ask','Jedes Mal fragen'],['same','Wie einzelne Videos'],['video','Videos'],['music','Musik'],['both','Beides']]);pick(f,'Standard-Qualität','ytQuality',QUALITY.filter(q=>q[0]!=='audio'),()=>{for(const v of videos)if(v.stage==='grab'&&!v.quality)videoMeasure(v);merge()});pick(f,'Musikformat','ytAudio',[['mp3','MP3 (läuft überall)'],['m4a','M4A (beste Wahl für Apple)'],['opus','Opus (Original von YouTube)']]);tick(f,'Playlists durchnummerieren','ytNumber');tick(f,'Offizielle Musik: echte Tags und Cover suchen','ytTags',null,'Nur bei Kanälen wie „Interpret – Thema“. Interpret, Titel, Album, Nummer, Jahr, Richtung und Cover von Deezer, Apple Music und MusicBrainz. Alle anderen Videos behalten ihren Namen.');tick(f,'Videos: Titel, Kanal und Vorschaubild in die Datei schreiben','ytCover');tick(f,'Untertitel mitnehmen','ytSubs');const lang=el('input');lang.value=settings.ytLang;lang.onchange=()=>{settings.ytLang=lang.value.replace(/\s/g,'')||'de,en';saveSettings()};f.append(optionRow('Sprachen der Untertitel',lang,'Kürzel mit Komma, zum Beispiel: de,tr,en'));const g=box('Laden');pick(g,'Gleichzeitige Videos','ytParallel',[1,2,3,4,5,6].map(n=>[n,n]),videoPump);pickDir(g,'Ordner',settings.ytFolder||(folder?folder+'/YouTube':''),'youtube');const a=el('button',settings.youtube?'Angemeldet – Konto ansehen':'Anmelden …');a.onclick=()=>show(2);g.append(optionRow('YouTube-Konto',a))}
+ if(cat==='YouTube'){const f=box('Was geholt wird');pick(f,'Einzelne Videos laden als','ytMode',[['video','Video'],['music','Musik'],['both','Beides']]);pick(f,'Playlists laden als','ytList',[['ask','Jedes Mal fragen'],['same','Wie einzelne Videos'],['video','Videos'],['music','Musik'],['both','Beides']]);pick(f,'Standard-Qualität','ytQuality',QUALITY.filter(q=>q[0]!=='audio'),()=>{for(const v of videos)if(v.stage==='grab'&&!v.quality)videoMeasure(v);merge()});pick(f,'Musikformat','ytAudio',[['mp3','MP3 (läuft überall)'],['m4a','M4A (beste Wahl für Apple)'],['opus','Opus (Original von YouTube)']]);tick(f,'Playlists durchnummerieren','ytNumber');tick(f,'Offizielle Musik: echte Tags und Cover suchen','ytTags',null,'Nur wenn der Kanal der Interpret selbst ist (auch „Interpret – Thema“) und der Titel sauber ist. Interpret, Titel, Album, Nummer, Jahr, Richtung und Cover von Deezer, Apple Music und MusicBrainz. Alle anderen Videos behalten ihren Namen.');tick(f,'Videos: Titel, Kanal und Vorschaubild in die Datei schreiben','ytCover');tick(f,'Untertitel mitnehmen','ytSubs');const lang=el('input');lang.value=settings.ytLang;lang.onchange=()=>{settings.ytLang=lang.value.replace(/\s/g,'')||'de,en';saveSettings()};f.append(optionRow('Sprachen der Untertitel',lang,'Kürzel mit Komma, zum Beispiel: de,tr,en'));const g=box('Laden');pick(g,'Gleichzeitige Videos','ytParallel',[1,2,3,4,5,6].map(n=>[n,n]),videoPump);pickDir(g,'Ordner',settings.ytFolder||(folder?folder+'/YouTube':''),'youtube');const a=el('button',settings.youtube?'Angemeldet – Konto ansehen':'Anmelden …');a.onclick=()=>show(2);g.append(optionRow('YouTube-Konto',a))}
  if(cat==='Browser'){
   const f=box('Browser'),h=el('input');h.value=settings.home;h.onchange=()=>{const u=webAddress(h.value);if(u){settings.home=h.value=u;saveSettings();log('Startseite gespeichert.')}};f.append(optionRow('Startseite',h));tick(f,'Werbeblocker','blocker',on=>send('web',{cmd:'blocker',on:on?'1':'0'}),blockerText)
  }
@@ -1132,7 +1141,7 @@ async function scriptsPage(body){
  scriptAt=Math.min(scriptAt,Math.max(0,scripts.length-1))
  const grid=el('div',null,'scripts'),list=el('div',null,'box'),ed=el('div');grid.append(list,ed)
  const bar=el('div',null,'row'),b=(t,fn)=>{const x=el('button',t);x.onclick=fn;return x}
- bar.append(b('Neu',()=>{scripts.push({...STARTER,id:Date.now()});scriptAt=scripts.length-1;scriptSave('Neues Skript angelegt.')}),b('Aus Datei laden …',()=>send('import')),b('Sichern …',()=>send('export',{name:'demule-Skripte.json',text:JSON.stringify(scripts,null,1)})))
+ bar.append(b('Neu',()=>{scripts.push({...STARTER,id:Date.now()});scriptAt=scripts.length-1;scriptSave('Neues Skript angelegt.')}),b('Aus Datei laden …',()=>send('import')),b('Sichern …',()=>send('export',{name:'deMule-Skripte.json',text:JSON.stringify(scripts,null,1)})))
  f.append(el('p','Deine alten JDownloader-Skripte: Datei laden oder ein neues Skript anlegen und den Text einfügen. Beim ersten Lauf fragt der Motor um Erlaubnis.'),bar,grid)
  scripts.forEach((x,n)=>{const e=el('div',(x.enabled?'● ':'○ ')+x.name,'entry'+(n===scriptAt?' sel':''));e.onclick=()=>{scriptAt=n;show(9)};list.append(e)})
  const x=scripts[scriptAt];if(!x){list.textContent='Noch kein Skript.';return}
@@ -1149,6 +1158,6 @@ function scriptFile([name,text]){
  try{const d=JSON.parse(text);for(const x of Array.isArray(d)?d:d.scripts||[d])if(x&&typeof x.script==='string')add.push({...STARTER,...x,id:Date.now()+add.length})}catch{add=[{...STARTER,name:name.replace(/\.\w+$/,''),script:text,id:Date.now()}]}
  if(!add.length)return log(name+' enthält kein Skript.');scripts.push(...add);scriptAt=scripts.length-1;scriptSave(many(add.length,'Skript','Skripte')+' aus '+name+' geladen.')
 }
-log('demule v0.6.0. Der Esel ist zurück!')
+log('deMule v0.6.0. Der Esel ist zurück!')
 send('load')
 

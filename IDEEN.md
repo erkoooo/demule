@@ -1,4 +1,4 @@
-# demule – Ideenliste
+# deMule – Ideenliste
 
 ## Feste Regeln
 - Das eMule-Aussehen ändert sich nie. Neue Funktionen werden in die vorhandenen Bereiche eingebaut.
@@ -9,7 +9,7 @@
 - Messages: Der Esel meldet alles, was klappt und was schiefgeht, in kurzen Sätzen.
 - Ausgeliefert wird nur ein DMG, und erst wenn die App wirklich gut ist.
 
-- Der Motor ist der echte JDownloader, unsichtbar im Hintergrund. demule ist nur das Gesicht davor.
+- Der Motor ist der echte JDownloader, unsichtbar im Hintergrund. deMule ist nur das Gesicht davor.
 
 ## Weggelassen
 Router-Reconnect und Fernsteuerung in der Oberfläche (unter „Alle Einstellungen“ trotzdem erreichbar).

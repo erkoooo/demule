@@ -2,7 +2,7 @@
 set -eu
 cd "$(dirname "$0")"
 python3 assemble.py
-D=demule.app/Contents
+D=deMule.app/Contents
 mkdir -p "$D/MacOS" "$D/Resources"
 cp Info.plist "$D/"
 cp index.html demule.icns logo.png ui/blocker.js "$D/Resources/"
@@ -22,5 +22,5 @@ fi
 swiftc -O -target arm64-apple-macosx13.0 main.swift Browser.swift YouTube.swift -o "$D/MacOS/demule"
 find "$D/Resources/java" -type f \( -name '*.dylib' -o -path '*/bin/*' -o -name jspawnhelper \) -exec codesign -f -s - {} + 2>/dev/null
 codesign -f -s - "$D/Resources/tools/ffmpeg" "$D/Resources/tools/ffprobe"
-codesign -f -s - demule.app
-codesign --verify --strict --deep demule.app
+codesign -f -s - deMule.app
+codesign --verify --strict --deep deMule.app

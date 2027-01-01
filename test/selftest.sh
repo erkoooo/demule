@@ -2,11 +2,11 @@
 # Ganze App mit echtem JDownloader auf dem Bau-Mac prüfen
 set -u
 cd "$(dirname "$0")/.."
-mkdir -p out; rm -rf selftest.app; cp -R demule.app selftest.app
+mkdir -p out; rm -rf selftest.app; cp -R deMule.app selftest.app
 swiftc -D SELFTEST -target arm64-apple-macosx13.0 main.swift Browser.swift YouTube.swift -o selftest.app/Contents/MacOS/demule || exit 1
 codesign -f -s - selftest.app
 python3 test/server.py > out/server.log 2>&1 & SRV=$!
-mkdir -p "$HOME/Downloads/demule"; demule.app/Contents/Resources/tools/ffmpeg -v error -y -f lavfi -i sine=440:d=3 "$HOME/Downloads/demule/probe.mp3"
+mkdir -p "$HOME/Downloads/demule"; deMule.app/Contents/Resources/tools/ffmpeg -v error -y -f lavfi -i sine=440:d=3 "$HOME/Downloads/demule/probe.mp3"
 PROBE=$(curl -s "https://www.youtube.com/oembed?format=json&url=https://www.youtube.com/watch?v=dHbqvXZoWeM" | python3 -c 'import json,sys
 try: print(json.dumps({k:v for k,v in json.load(sys.stdin).items() if k!="html"}))
 except Exception: print("null")'); echo "oembed $PROBE"
@@ -27,5 +27,5 @@ for f in Mein.Film/Mein.Film.part1.rar Mein.Film/Mein.Film.part2.rar Anderer.Fil
 done
 cat "$HOME/Downloads/demule/skript.txt" && echo " OK Skript lief" || echo "FEHLER Skript lief nicht"
 find "$HOME/Downloads/demule" | head -30
-demule.app/Contents/Resources/tools/ffprobe -v error -show_entries format_tags:stream=codec_name,width -of compact "$HOME/Downloads/demule/"*.mp3
+deMule.app/Contents/Resources/tools/ffprobe -v error -show_entries format_tags:stream=codec_name,width -of compact "$HOME/Downloads/demule/"*.mp3
 kill $SRV

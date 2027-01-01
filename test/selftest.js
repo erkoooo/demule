@@ -6,8 +6,8 @@
  const t=Date.now();ok('Motor bereit',await until(()=>ready,240),Math.round((Date.now()-t)/1000)+' s')
  await wait(3000)
  if(PHASE===2){
-  ok('Liste nach Neustart noch da',await until(()=>downloads.links.length===3,20),downloads.links.map(l=>[l.name,l.bytesLoaded,l.finished]))
-  await goAll();ok('weitergeladen',await until(()=>downloads.links.filter(l=>l.finished).length===3,60),downloads.links.map(l=>[l.name,l.status]))
+  ok('Liste nach Neustart noch da',await until(()=>downloads.links.length===4,20),downloads.links.map(l=>[l.name,l.bytesLoaded,l.finished]))
+  await goAll();ok('weitergeladen',await until(()=>downloads.links.filter(l=>l.finished).length===4,60),downloads.links.map(l=>[l.name,l.status]))
   show(3);await wait(3500);say('BILD transfers');await wait(2500)
   await clearDone();ok('aufgeräumt',await until(()=>downloads.links.length===0,10))
   send('close');return
@@ -58,7 +58,7 @@
   if(/mar/.test(title)&&t){const v={uuid:'y1',stage:'dl',state:'run',url:'x',title,path:folder+'/probe.mp3',quality:'audio',loaded:1,total:1,finishedDate:0};videos.push(v);tagWrite(v,t);ok('MP3 geschrieben',await until(()=>v.state==='done',30),v.path)
    await wait(1500);show(5);tagPick(v);ok('Tag-Editor',await until(()=>editing?.f,10),editing?.f?Object.values(editing.f).map(i=>i.value):'');await wait(600);say('BILD tags');await wait(2500);if(editing?.f){editing.f.genre.value='Türk Pop';editorSave();await wait(2500);ok('von Hand geändert',await until(()=>editing?.f?.genre.value==='Türk Pop',10));ok('Cover bleibt',editing.had)}videoDrop([v])}
  }
- ok('Klassiker unangetastet',!isTopic({title:'Ismail YK - Bas Gaza (official new new 2007)',channel:'retroklip'}))
+ ok('Klassiker unangetastet',!isOfficial({title:'Ismail YK - Bas Gaza (official new new 2007)',channel:'retroklip'})&&!isOfficial({title:'Tarkan - Şımarık (Official Video)',channel:'Tarkan'})&&isOfficial({title:'LAKEY INSPIRED - By The Pool',channel:'LAKEY INSPIRED'})&&isOfficial({title:'Şımarık',channel:'Tarkan - Topic'}))
  // YouTube
  collect('https://www.youtube.com/watch?v=dHbqvXZoWeM&');await until(()=>videos.length&&!videos[0].looking,150);say('YouTube:',videos.map(v=>[v.title,v.offline,v.comment,v.height,v.total]),book.filter(e=>/YouTube/.test(e.x)).map(e=>e.x));videoDrop([...videos])
  await container(['test.dlc',DLC]);ok('DLC',await until(()=>grabber.links.length>=3,40),grabber.links.map(l=>l.name));await jd('/linkgrabberv2/clearList')

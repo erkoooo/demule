@@ -130,7 +130,7 @@ final class Controller:NSObject,WKScriptMessageHandler,NSApplicationDelegate,WKN
  if closing {return .terminateLater}
  #if !SELFTEST
  if busy>0{
- let alert=NSAlert();alert.messageText="demule beenden?"
+ let alert=NSAlert();alert.messageText="deMule beenden?"
  alert.informativeText="Laufende Downloads werden angehalten und gehen beim nächsten Start weiter."
  alert.addButton(withTitle:"Weiterlaufen lassen");alert.addButton(withTitle:"Beenden")
  if alert.runModal() == .alertFirstButtonReturn {return .terminateCancel}
@@ -143,7 +143,7 @@ final class Controller:NSObject,WKScriptMessageHandler,NSApplicationDelegate,WKN
  func applicationDidFinishLaunching(_ n:Notification){
  activity=ProcessInfo.processInfo.beginActivity(options:.userInitiatedAllowingIdleSystemSleep,reason:"Downloads")
  let menu=NSMenu()
- for (title,commands) in [("demule",[("Beenden","terminate:","q")]),("Bearbeiten",[("Rückgängig","undo:","z"),("Ausschneiden","cut:","x"),("Kopieren","copy:","c"),("Einfügen","paste:","v"),("Alles auswählen","selectAllRows:","a")])] {
+ for (title,commands) in [("deMule",[("Beenden","terminate:","q")]),("Bearbeiten",[("Rückgängig","undo:","z"),("Ausschneiden","cut:","x"),("Kopieren","copy:","c"),("Einfügen","paste:","v"),("Alles auswählen","selectAllRows:","a")])] {
  let sub=NSMenu(title:title);menu.addItem(withTitle:title,action:nil,keyEquivalent:"").submenu=sub
  for (label,action,key) in commands{sub.addItem(withTitle:label,action:Selector(action),keyEquivalent:key)}
  }
@@ -151,7 +151,7 @@ final class Controller:NSObject,WKScriptMessageHandler,NSApplicationDelegate,WKN
  let cfg=WKWebViewConfiguration();cfg.userContentController.add(self,name:"app")
  view=WKWebView(frame:.zero,configuration:cfg);view.navigationDelegate=self
  win=MainWindow(contentRect:NSRect(x:0,y:0,width:1024,height:738),styleMask:[.borderless,.resizable,.miniaturizable,.closable],backing:.buffered,defer:false)
- win.minSize=NSSize(width:856,height:440);win.title="demule";
+ win.minSize=NSSize(width:856,height:440);win.title="deMule";
  let root=NSView(frame:NSRect(x:0,y:0,width:1024,height:738));view.frame=root.bounds;view.autoresizingMask=[.width,.height];root.addSubview(view);win.contentView=root;win.center()
  showSplash()
  let style=FrameStyle(rawValue:UserDefaults.standard.string(forKey:"frameStyle") ?? "") ?? .xp
@@ -242,7 +242,7 @@ final class Controller:NSObject,WKScriptMessageHandler,NSApplicationDelegate,WKN
  let p=NSOpenPanel();p.allowsMultipleSelection=true;p.allowedContentTypes=[.json,.javaScript,.plainText]
  if p.runModal() == .OK{for u in p.urls{if let t=try? String(contentsOf:u,encoding:.utf8){js("scriptFile",[u.lastPathComponent,t])}}}
  case "export":
- let p=NSSavePanel();p.nameFieldStringValue=d["name"] ?? "demule.txt"
+ let p=NSSavePanel();p.nameFieldStringValue=d["name"] ?? "deMule.txt"
  if p.runModal() == .OK,let u=p.url{do{try (d["text"] ?? "").write(to:u,atomically:true,encoding:.utf8);say("Gespeichert: "+u.lastPathComponent)}catch{say("Speichern hat nicht geklappt: "+error.localizedDescription)}}
  case "launch":
  let path=d["path"] ?? "";if let u=exists(path){NSWorkspace.shared.open(u)}

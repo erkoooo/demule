@@ -23,13 +23,13 @@ jobs:
       - name: DMG
         run: |
           mkdir dmg
-          cp -R demule.app dmg/
+          cp -R deMule.app dmg/
           ln -s /Applications dmg/Applications
-          hdiutil create -volname demule -srcfolder dmg -ov -format UDZO demule.dmg
+          hdiutil create -volname deMule -srcfolder dmg -ov -format UDZO deMule.dmg
       # Fertiges DMG und Testbericht in den Zweig "dmg" legen
       - name: Ablegen
         run: |
-          cp demule.dmg out/
+          cp deMule.dmg out/
           cd out && git init -q -b dmg && git add -A
           git -c user.name=demule -c user.email=demule@users.noreply.github.com commit -qm "Bau ${GITHUB_SHA::7}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" dmg
