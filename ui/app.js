@@ -7,7 +7,7 @@ $('titlebar').onmousedown=e=>{if(e.target.tagName!='BUTTON')send('drag')}
 // ---- Leiste und Seiten
 const labels=['Disconnect','Kad','Servers','Transfers','Search','Shared Files','Messages','IRC','Statistics','Options','Tools','Help']
 const tips=['Alle Downloads anhalten oder weiterlaufen lassen','Motor und Verbindung','Konten für Deepbrid, LinkSnappy und alle Hoster','Alle Downloads','Kleiner Browser mit Werbeblocker','Geladene Dateien und entpackte Ordner','Alles, was der Esel zu melden hat','Linksammler: neue Links prüfen und starten','Live-Statistik','Alle Einstellungen','Updates und Werkzeuge','Hilfe']
-const settings={clipboard:false,autostart:false,home:'https://duckduckgo.com/',blocker:true,split:0,sort:{},youtube:false,ytStamp:0,ytQuality:'best',ytParallel:3,ytFolder:'',ytMode:'video',ytList:'ask',ytAudio:'mp3',ytTags:true,ytNumber:true,ytSubs:false,ytLang:'de,en',ytCover:true,lastUpdate:0}
+const settings={clipboard:false,autostart:false,home:'https://duckduckgo.com/',blocker:true,split:0,sort:{},youtube:false,ytStamp:0,ytQuality:'best',ytParallel:3,ytFolder:'',dirMusic:'',dirVideo:'',dirArchive:'',ytMode:'video',ytList:'ask',ytAudio:'mp3',ytTags:true,ytNumber:true,ytSubs:false,ytLang:'de,en',ytCover:true,lastUpdate:0}
 const stats={since:0,starts:0,total:0,files:0,packs:0,bad:0,unpacked:0,popups:0,peak:0,seconds:0,hours:{},days:{},hosts:{}}
 const videos=[],QUALITY=[['best','Beste Qualität'],['2160','4K (2160p)'],['1440','1440p'],['1080','1080p'],['720','720p'],['480','480p'],['audio','Musik (nur Ton)']]
 let page=3,historyData=[],motor={state:'start',text:'Der Motor startet …',version:''},ready=false,dlState='IDLE',speed=0,folder=''
@@ -339,7 +339,7 @@ let polling=false,before=null,beforeGrab=null,ticks=0,busy=-1
 let raw={dl:[],dp:[],gl:[],gp:[]}
 function merge(){
  const y=videoLists(),dl=[...raw.dl,...y.dl],gl=[...raw.gl,...y.gl]
- tell(dl);tellGrab(gl);downloads.set([...raw.dp,...y.dp],dl);grabber.set([...raw.gp,...y.gp],gl);counts();remember()
+ tell(dl);tellGrab(gl);downloads.set([...raw.dp,...y.dp],dl);grabber.set([...raw.gp,...y.gp],gl);if(ready&&folder&&(settings.dirMusic||settings.dirVideo||settings.dirArchive))sortPackages(grabber.packages);counts();remember()
 }
 async function poll(){
  if(!ready){merge();return}
@@ -548,7 +548,7 @@ async function variants(link){
  const a=await ask({title:'Qualität',choices:list.map(v=>[v.id,v.name]),pick:list[0].id,ok:'Wählen'});if(a)act('Qualität',jd('/linkgrabberv2/setVariant',link.uuid,a.choice))
 }
 async function chosen([tag,path]){
- if(tag==='youtube'){settings.ytFolder=path;saveSettings();if(page===9)show(9);return}
+ if(['ytFolder','dirMusic','dirVideo','dirArchive'].includes(tag)){settings[tag]=path;saveSettings();log('Ordner gespeichert: '+path);if(page===9)show(9);return}
  if(tag.startsWith('config|')){const [,i,st,k]=tag.split('|');await act('Ordner',jd('/config/set',i,st||null,k,path));log('Ordner gespeichert: '+path);if(page===9)show(9);return}
  if(tag==='standard'){await act('Ordner',jd('/config/set',GENERAL,null,'DefaultDownloadFolder',path));folder=path;$('folder').textContent=path.split('/').slice(-2).join(' / ');log('Neuer Download-Ordner: '+path);if(page===9)show(9);return}
  const [base,ids]=tag.split('|');await act('Zielordner',jd(base+'/setDownloadDirectory',path,ids.split(',').map(Number)));log('Neuer Zielordner: '+path)
@@ -724,7 +724,8 @@ async function ytInfo([id,json,err]){
 }
 function videoMeasure(v){v.total=v.sizes?.[v.quality||settings.ytQuality]||0}
 const safe=n=>n.replace(/[\/:\\]/g,'-').replace(/^\.+/,'').trim().slice(0,120)||'YouTube'
-function videoDir(v){return (v.dir||settings.ytFolder||(folder?folder+'/YouTube':''))+(v.group?'/'+safe(v.group):'')}
+const videoHome=v=>(v.quality||settings.ytQuality)==='audio'?settings.dirMusic||settings.ytFolder||(folder?folder+'/YouTube':''):settings.ytFolder||settings.dirVideo||(folder?folder+'/YouTube':'')
+function videoDir(v){return (v.dir||videoHome(v))+(v.group?'/'+safe(v.group):'')}
 function videoPump(){
  if(!folder&&!settings.ytFolder)return
  let n=videos.filter(v=>v.state==='run').length
@@ -735,7 +736,7 @@ function videoPump(){
   const q=v.quality||settings.ytQuality,args=q==='audio'?['-f','ba/b','-x','--audio-format',settings.ytAudio]:['-f',q==='best'?'bv*+ba/b':'bv*[height<='+q+']+ba/b[height<='+q+']/b','--merge-output-format','mp4/mkv'];if(v.force)args.push('--force-overwrites')
   if(settings.ytCover&&!(q==='audio'&&settings.ytTags))args.push('--embed-metadata',...(q==='audio'&&settings.ytAudio==='opus'?[]:['--embed-thumbnail','--convert-thumbnails','jpg']))
   if(settings.ytSubs&&q!=='audio')args.push('--write-subs','--embed-subs','--sub-langs',settings.ytLang.replace(/[^\w,.*-]/g,''))
-  v.force=false;v.dir=v.dir||settings.ytFolder||folder+'/YouTube';send('youtube',{cmd:'load',id:v.uuid,url:v.url,dir:videoDir(v),nr:v.group&&v.nr&&settings.ytNumber?String(v.nr).padStart(3,'0')+' - ':'',args:args.join('\n')})
+  v.force=false;v.dir=v.dir||videoHome(v);send('youtube',{cmd:'load',id:v.uuid,url:v.url,dir:videoDir(v),nr:v.group&&v.nr&&settings.ytNumber?String(v.nr).padStart(3,'0')+' - ':'',args:args.join('\n')})
  }
  videoSave()
 }
@@ -874,6 +875,21 @@ function tagDone([id,path,bytes,err]){
 }
 function tagPick(v){const e=past.find(e=>e.path===v.path)||past.find(e=>e.saveTo===v.path.slice(0,v.path.lastIndexOf('/')));sharedPick=e||null;sharedMany=e?[e]:[];show(5);editTags(v.path)}
 
+// ---- Ordner nach Art: Musik, Videos, Archive
+const KINDS=[['dirMusic','Musik',/\.(mp3|m4a|flac|ogg|opus|wav|aac|wma|aiff)$/i],['dirVideo','Videos',/\.(mkv|mp4|avi|mov|webm|m4v|wmv|ts|mpg|mpeg|srt|sub|idx|nfo|sfv)$/i],['dirArchive','Archive (RAR, ZIP, 7z)',/\.(rar|r\d\d|zip|7z|tar|gz|001|\d{3}|sfv|nfo)$/i]]
+const sorted=new Map()
+// Ein Paket kommt als Ganzes in einen Ordner, gemischte Pakete bleiben im normalen Download-Ordner
+function kindDir(p){const names=(p.kids||[]).map(k=>k.name);for(const [key,,test] of KINDS)if(settings[key]&&names.length&&names.every(n=>test.test(n)))return settings[key];return ''}
+async function sortPackages(list,prefix=folder){
+ for(const p of list){
+  if(typeof p.uuid!=='number'||!p.saveTo||!p.kids?.length)continue
+  const dir=kindDir(p),key=p.uuid+'|'+dir+'|'+p.name;if(sorted.get(p.uuid)===key)continue
+  const own=[prefix,settings.dirMusic,settings.dirVideo,settings.dirArchive].some(d=>d&&p.saveTo===d+'/'+p.saveTo.split('/').pop());if(!own)continue
+  const to=(dir||prefix)+'/'+safe(p.name);sorted.set(p.uuid,key);if(!dir&&p.saveTo.startsWith(prefix+'/')||to===p.saveTo)continue
+  await act('Ordner zuweisen',jd('/linkgrabberv2/setDownloadDirectory',to,[p.uuid]));log('„'+p.name+'“ kommt nach '+to)
+ }
+}
+
 // ---- Kleiner Browser
 let web={active:'',tabs:[]},webSent='',webTip='',blockerText='Werbeblocker lädt …'
 function searchUrl(q){return 'https://duckduckgo.com/?q='+encodeURIComponent(q)}
@@ -977,7 +993,7 @@ function sharedAll(){sharedMany=[...sharedList];sharedPick=sharedMany[0]||null;s
 function sharedMusic(){return [...new Set(sharedMany.flatMap(e=>e.to?[]:e.files.filter(isMusic).map(f=>e.files.length===1&&e.path?e.path:e.saveTo+'/'+f)))]}
 
 // ---- Mehrere Lieder zusammen: leere Felder bleiben bei jedem Lied, wie sie sind
-function readTags(json){let d={};try{d=JSON.parse(json)}catch{};const t={};for(const src of [d.format?.tags,d.streams?.find(s=>s.codec_type==='audio')?.tags])for(const k in src||{})t[k.toLowerCase()]??=src[k];return [t,+d.format?.duration||0]}
+function readTags(json){let d={};try{d=JSON.parse(json)}catch{};const t={};for(const src of [d.format?.tags,d.streams?.find(s=>s.codec_type==='audio')?.tags])for(const k in src||{})t[k.toLowerCase()]??=String(src[k]).normalize('NFC');return [t,+d.format?.duration||0]}
 function batchOpen(paths){
  if(!paths.length)return;if(paths.length===1)return editTags(paths[0])
  paths=[...paths].sort((a,b)=>a.localeCompare(b,'de',{numeric:true}));editing={batch:paths,tags:{},found:{},cover:'',open:paths.length}
@@ -1154,13 +1170,14 @@ function optionsPage(p){
  for(const [n,i] of CATS){const e=el('div',null,'entry'+(n===cat?' sel':''));e.append(el('i',i),n);e.onclick=()=>{cat=n;show(9)};nav.append(e)}
  const box=t=>{const f=el('fieldset');f.append(el('legend',t));body.append(f);return f}
  const tick=(f,t,key,fn,doc)=>{const c=el('input');c.type='checkbox';c.checked=settings[key];c.onchange=()=>{settings[key]=c.checked;saveSettings();fn?.(c.checked)};f.append(optionRow(t,c,doc))}
- const pickDir=(f,t,path,tag)=>{const b=el('button',path||'Auswählen …');b.onclick=()=>send('choose',{tag});f.append(optionRow(t,b))}
+ const pickDir=(f,t,path,tag)=>{const w=el('div',null,'pick'),b=el('button',path||'Wie Download-Ordner');b.title=path||'Klicken zum Auswählen';b.onclick=()=>send('choose',{tag});w.append(b);if(settings[tag]){const x=el('button','Zurücksetzen');x.onclick=()=>{settings[tag]='';saveSettings();show(9)};w.append(x)}f.append(optionRow(t,w))}
  const pick=(f,t,key,list,fn)=>{const x=el('select');for(const [v,l] of list){const o=el('option',l);o.value=v;x.append(o)};x.value=String(settings[key]);x.onchange=()=>{settings[key]=typeof settings[key]==='number'?+x.value:x.value;saveSettings();fn?.()};f.append(optionRow(t,x))}
  if(cat==='Allgemein'){
   const f=box('Allgemein');pickDir(f,'Download-Ordner',folder,'standard');tick(f,'Kopierte Links automatisch erkennen','clipboard',on=>{send('clipboard',{on:on?'1':'0'});log(on?'Kopierte Links werden ab jetzt erkannt.':'Kopierte Links werden nicht mehr beachtet.')});tick(f,'Neue Links sofort laden','autostart')
+  const k=box('Ordner nach Art');for(const [key,t] of KINDS)pickDir(k,t,settings[key],key);k.append(el('p','Gilt für alles Neue, auch für YouTube-Musik. Gemischte Pakete bleiben im Download-Ordner. Wohin entpackt wird, steht unter Entpacken.'))
   const u=box('Updates'),t=el('p',updateText());t.id='updtext';const b=el('button','Jetzt nachsehen');b.onclick=()=>checkUpdate(true);u.append(t,el('p','Updates kommen von selbst und leise, nie während eines Downloads.'),b)
  }
- if(cat==='YouTube'){const f=box('Was geholt wird');pick(f,'Einzelne Videos laden als','ytMode',[['video','Video'],['music','Musik'],['both','Beides']]);pick(f,'Playlists laden als','ytList',[['ask','Jedes Mal fragen'],['same','Wie einzelne Videos'],['video','Videos'],['music','Musik'],['both','Beides']]);pick(f,'Standard-Qualität','ytQuality',QUALITY.filter(q=>q[0]!=='audio'),()=>{for(const v of videos)if(v.stage==='grab'&&!v.quality)videoMeasure(v);merge()});pick(f,'Musikformat','ytAudio',[['mp3','MP3 (läuft überall)'],['m4a','M4A (beste Wahl für Apple)'],['opus','Opus (Original von YouTube)']]);tick(f,'Playlists durchnummerieren','ytNumber');tick(f,'Offizielle Musik: echte Tags und Cover suchen','ytTags',null,'Nur wenn der Kanal der Interpret selbst ist (auch „Interpret – Thema“) und der Titel sauber ist. Interpret, Titel, Album, Nummer, Jahr, Richtung und Cover von Deezer, Apple Music und MusicBrainz. Alle anderen Videos behalten ihren Namen.');tick(f,'Videos: Titel, Kanal und Vorschaubild in die Datei schreiben','ytCover');tick(f,'Untertitel mitnehmen','ytSubs');const lang=el('input');lang.value=settings.ytLang;lang.onchange=()=>{settings.ytLang=lang.value.replace(/\s/g,'')||'de,en';saveSettings()};f.append(optionRow('Sprachen der Untertitel',lang,'Kürzel mit Komma, zum Beispiel: de,tr,en'));const g=box('Laden');pick(g,'Gleichzeitige Videos','ytParallel',[1,2,3,4,5,6].map(n=>[n,n]),videoPump);pickDir(g,'Ordner',settings.ytFolder||(folder?folder+'/YouTube':''),'youtube');const a=el('button',settings.youtube?'Angemeldet – Konto ansehen':'Anmelden …');a.onclick=()=>show(2);g.append(optionRow('YouTube-Konto',a))}
+ if(cat==='YouTube'){const f=box('Was geholt wird');pick(f,'Einzelne Videos laden als','ytMode',[['video','Video'],['music','Musik'],['both','Beides']]);pick(f,'Playlists laden als','ytList',[['ask','Jedes Mal fragen'],['same','Wie einzelne Videos'],['video','Videos'],['music','Musik'],['both','Beides']]);pick(f,'Standard-Qualität','ytQuality',QUALITY.filter(q=>q[0]!=='audio'),()=>{for(const v of videos)if(v.stage==='grab'&&!v.quality)videoMeasure(v);merge()});pick(f,'Musikformat','ytAudio',[['mp3','MP3 (läuft überall)'],['m4a','M4A (beste Wahl für Apple)'],['opus','Opus (Original von YouTube)']]);tick(f,'Playlists durchnummerieren','ytNumber');tick(f,'Offizielle Musik: echte Tags und Cover suchen','ytTags',null,'Nur wenn der Kanal der Interpret selbst ist (auch „Interpret – Thema“) und der Titel sauber ist. Interpret, Titel, Album, Nummer, Jahr, Richtung und Cover von Deezer, Apple Music und MusicBrainz. Alle anderen Videos behalten ihren Namen.');tick(f,'Videos: Titel, Kanal und Vorschaubild in die Datei schreiben','ytCover');tick(f,'Untertitel mitnehmen','ytSubs');const lang=el('input');lang.value=settings.ytLang;lang.onchange=()=>{settings.ytLang=lang.value.replace(/\s/g,'')||'de,en';saveSettings()};f.append(optionRow('Sprachen der Untertitel',lang,'Kürzel mit Komma, zum Beispiel: de,tr,en'));const g=box('Laden');pick(g,'Gleichzeitige Videos','ytParallel',[1,2,3,4,5,6].map(n=>[n,n]),videoPump);pickDir(g,'Ordner für Videos',settings.ytFolder||settings.dirVideo||(folder?folder+'/YouTube':''),'ytFolder');g.append(optionRow('Ordner für Musik',el('span',settings.dirMusic||'Wie bei den Videos'),'Ändern unter Allgemein → Ordner nach Art'));const a=el('button',settings.youtube?'Angemeldet – Konto ansehen':'Anmelden …');a.onclick=()=>show(2);g.append(optionRow('YouTube-Konto',a))}
  if(cat==='Browser'){
   const f=box('Browser'),h=el('input');h.value=settings.home;h.onchange=()=>{const u=webAddress(h.value);if(u){settings.home=h.value=u;saveSettings();log('Startseite gespeichert.')}};f.append(optionRow('Startseite',h));tick(f,'Werbeblocker','blocker',on=>send('web',{cmd:'blocker',on:on?'1':'0'}),blockerText)
  }

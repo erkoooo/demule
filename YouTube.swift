@@ -180,8 +180,15 @@ import UniformTypeIdentifiers
  let out=dir.appendingPathComponent("neu."+ext)
  var a=["-v","error","-y","-i",old.path]
  if let cover{a+=["-i",cover.path,"-map","0:a","-map","1:v","-c","copy","-disposition:v","attached_pic","-metadata:s:v","title=Album cover","-metadata:s:v","comment=Cover (front)"]}else{a+=["-map",d["keep"]=="1" ? "0":"0:a","-c","copy"]}
- a+=["-map_metadata","-1"];if ext=="mp3"{a+=["-id3v2_version","3"]}
- for k in ["title","artist","album","album_artist","date","genre","track"]{if let v=d[k],!v.isEmpty{a+=["-metadata",k+"="+v]}}
+ if ext=="mp3"{a+=["-id3v2_version","3"]}
+ // Über eine Datei statt als Argument: macOS zerlegt Umlaute in Programmargumenten
+ var meta=";FFMETADATA1\n"
+ for k in ["title","artist","album","album_artist","date","genre","track"]{if let v=d[k],!v.isEmpty{
+ meta+=k+"="+v.precomposedStringWithCanonicalMapping.replacingOccurrences(of:"([=;#\\\\])",with:"\\\\$1",options:.regularExpression).replacingOccurrences(of:"\n",with:" ")+"\n"
+ }}
+ let sheet=dir.appendingPathComponent("tags.txt");try? Data(meta.utf8).write(to:sheet)
+ let at=cover==nil ? 1:2;if let n=a.firstIndex(of:"-map"){a.insert(contentsOf:["-f","ffmetadata","-i",sheet.path],at:n)}
+ a+=["-map_metadata",String(at)];if ext=="opus" || ext=="ogg"{a+=["-map_metadata:s:a:0",String(at)+":g"]}
  let p=Process(),err=Pipe();p.executableURL=Bundle.main.resourceURL!.appendingPathComponent("tools/ffmpeg");p.arguments=a+[out.path];p.standardInput=FileHandle.nullDevice;p.standardError=err;p.standardOutput=FileHandle.nullDevice
  do{
  try p.run();var text="";for try await l in err.fileHandleForReading.bytes.lines{text+=l+" "}

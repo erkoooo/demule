@@ -29,4 +29,10 @@ done
 cat "$HOME/Downloads/demule/skript.txt" && echo " OK Skript lief" || echo "FEHLER Skript lief nicht"
 find "$HOME/Downloads/demule" | head -30
 deMule.app/Contents/Resources/tools/ffprobe -v error -show_entries format_tags:stream=codec_name,width -of compact "$HOME/Downloads/demule/"*.mp3
+python3 - <<"P"
+import glob,os
+for f in glob.glob(os.path.expanduser("~/Downloads/demule/*.mp3")):
+    d=open(f,"rb").read()
+    if b"T\xc3\xbcrk" in d or "Türk".encode("utf-16-le") in d:print("OK Umlaute sauber gespeichert")
+P
 kill $SRV
