@@ -13,10 +13,12 @@ jobs:
       - name: Versuch
         run: |
           mkdir -p jd out
-          curl -fsSL -o jd/JDownloader.jar http://installer.jdownloader.org/JDownloader.jar
+          curl -fsSL -o jd/JDownloader.jar https://installer.jdownloader.org/JDownloader.jar || { echo KEIN HTTPS; curl -fsSL -o jd/JDownloader.jar http://installer.jdownloader.org/JDownloader.jar; }
+          curl -sI https://installer.jdownloader.org/JDownloader.jar | head -3 | tee out/https.txt
+          $JAVA_HOME_21_arm64/bin/jlink --add-modules java.se,jdk.unsupported,jdk.unsupported.desktop,jdk.crypto.ec,jdk.crypto.cryptoki,jdk.zipfs,jdk.charsets,jdk.httpserver,jdk.naming.dns,jdk.management,jdk.localedata --include-locales=de,en --strip-debug --no-header-files --no-man-pages --compress zip-6 --output jre && du -sh jre | tee out/jre.txt
           ls -la jd; ls -d ${JAVA_HOME_21_arm64:-keins}
           python3 test/server.py > out/server.log 2>&1 &
-          JAVA="${JAVA_HOME_21_arm64:-$JAVA_HOME}/bin/java" python3 test/jd.py 2>&1 | tee out/versuch.log || true
+          JAVA="$PWD/jre/bin/java" python3 test/jd.py 2>&1 | tee out/versuch.log || true
       - name: Ablegen
         if: always()
         run: |
