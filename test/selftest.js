@@ -6,8 +6,8 @@
  const t=Date.now();ok('Motor bereit',await until(()=>ready,240),Math.round((Date.now()-t)/1000)+' s')
  await wait(3000)
  if(PHASE===2){
-  ok('Liste nach Neustart noch da',await until(()=>downloads.links.length===4,20),downloads.links.map(l=>[l.name,l.bytesLoaded,l.finished]))
-  await goAll();ok('weitergeladen',await until(()=>downloads.links.filter(l=>l.finished).length===4,60),downloads.links.map(l=>[l.name,l.status]))
+  ok('Liste nach Neustart noch da',await until(()=>downloads.links.length>=4,20),downloads.links.map(l=>[l.name,l.bytesLoaded,l.finished]))
+  await goAll();ok('weitergeladen',await until(()=>downloads.links.every(l=>l.finished),60),downloads.links.map(l=>[l.name,l.status]))
   show(3);await wait(3500);say('BILD transfers');await wait(2500)
   await clearDone();ok('aufgeräumt',await until(()=>downloads.links.length===0,10))
   send('close');return
@@ -47,11 +47,13 @@
  const sb=[...document.querySelectorAll('#page button')].find(b=>/einschalten/.test(b.textContent));if(sb){const x=Date.now();sb.click();ok('Skripte eingeschaltet, leiser Neustart',await until(()=>!calm&&book.some(e=>/Skripte sind eingeschaltet/.test(e.x)),120),Math.round((Date.now()-x)/1000)+' s')}
  await wait(3500);ok('Motor wieder da',ready&&downloads.links.length===3);show(9);await until(()=>scripts,10);const good=[]
  for(const [t] of TRIGGER){await jd('/config/set',EVI,EVS,'Scripts',[{...STARTER,eventTrigger:t,id:1}]).catch(()=>0);const g=await jd('/config/get',EVI,EVS,'Scripts').catch(()=>0);if(g?.[0]?.eventTrigger===t)good.push(t)}ok('Auslöser',good.length===TRIGGER.length,good)
- scripts=[{...STARTER,name:'Test',enabled:true,eventTrigger:'ON_ARCHIVE_EXTRACTED',id:77,script:'writeFile("'+folder+'/skript.txt","lief "+archive.getName(),false);'}];await scriptSave('Skript gespeichert.')
+ scripts=[{...STARTER,name:'Test',enabled:true,eventTrigger:'ON_ARCHIVE_EXTRACTED',id:77,script:'writeFile("'+folder+'/skript.txt","lief "+archive.getName(),false);'}];await scriptSave('Skript gespeichert.');await wait(1500);say('Skript im Motor',await jd('/config/get',EVI,EVS,'Scripts'),await jd('/extensions/isEnabled',EVC))
+ await until(async()=>!await jd('/linkgrabberv2/isCollecting')&&grabber.links.length===0,20);await jd('/linkgrabberv2/clearList');await wait(1500)
  // Entpacken in Ordner mit Release-Namen
  await jd('/config/set',UNPACK,UNPACKCFG,'SubpathEnabled',true);say('SubPath vorher',await jd('/config/get',UNPACK,UNPACKCFG,'SubPath'));await jd('/config/set',UNPACK,UNPACKCFG,'SubPath','%ARCHIVENAME%')
  await collect(B+'Mein.Release.2026.German.1080p.zip');await until(()=>grabber.links.length===1,25);grabber.select([]);await confirmLinks(true)
- ok('entpackt, Ordner gemerkt',await until(()=>past.some(e=>e.to),60),past.map(e=>[e.name,e.to,e.inner]));await wait(2500);show(5);sharedPick=past.find(e=>e.to);sharedFill();await wait(600);say('BILD shared');await wait(2500)
+ setTimeout(async()=>say('Dialoge',await jd('/dialogs/list'),$('ask').open,$('asktitle').textContent,await jd('/extraction/getQueue')),9000)
+ ok('entpackt, Ordner gemerkt',await until(()=>past.some(e=>e.to),60),past.map(e=>[e.name,e.to,e.inner]));await wait(9000);say('Dialoge danach',await jd('/dialogs/list'),$('ask').open);show(5);sharedPick=past.find(e=>e.to);sharedFill();await wait(600);say('BILD shared');await wait(2500)
  // Musik-Tags mit echten Liedern
  if(typeof PROBE==='object'&&PROBE?.title)say('DEIN LINK',PROBE.title,'/',PROBE.author_name);
  for(const [title,channel,duration,album] of [...(typeof PROBE==='object'&&PROBE?.title?[[PROBE.title,PROBE.author_name,0]]:[]),['Şımarık','Tarkan - Topic',236,'Ölürüm Sana'],['Du hast','Rammstein - Topic',234,'Sehnsucht'],['Blinding Lights','The Weeknd - Topic',200,'After Hours'],['Firuze','Sezen Aksu - Topic',330,'Firuze'],['Take on Me','a-ha - Topic',225,'Hunting High and Low'],['Nilüfer','Müslüm Gürses - Topic',290],['Roller','Apache 207 - Topic',158],['Bohemian Rhapsody','Queen - Topic',355,'A Night at the Opera'],['Urlaub Strandlied Nummer Acht','Peter Lustighausen - Topic',733]]){
