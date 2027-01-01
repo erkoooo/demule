@@ -7,6 +7,7 @@ swiftc -D SELFTEST -target arm64-apple-macosx13.0 main.swift Browser.swift YouTu
 codesign -f -s - selftest.app
 python3 test/server.py > out/server.log 2>&1 & SRV=$!
 mkdir -p "$HOME/Downloads/demule"; deMule.app/Contents/Resources/tools/ffmpeg -v error -y -f lavfi -i sine=440:d=3 "$HOME/Downloads/demule/probe.mp3"
+cp "$HOME/Downloads/demule/probe.mp3" "$HOME/Downloads/demule/eins.mp3"; cp "$HOME/Downloads/demule/probe.mp3" "$HOME/Downloads/demule/zwei.mp3"
 PROBE=$(curl -s "https://www.youtube.com/oembed?format=json&url=https://www.youtube.com/watch?v=dHbqvXZoWeM" | python3 -c 'import json,sys
 try: print(json.dumps({k:v for k,v in json.load(sys.stdin).items() if k!="html"}))
 except Exception: print("null")'); echo "oembed $PROBE"

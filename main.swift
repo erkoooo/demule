@@ -223,7 +223,7 @@ final class Controller:NSObject,WKScriptMessageHandler,NSApplicationDelegate,WKN
  case "youtube":youtube.command(d)
  case "fetch":youtube.lookup(d["id"] ?? "",d["url"] ?? "")
  case "tag":youtube.tag(d)
- case "tagread":youtube.read(d["path"] ?? "")
+ case "tagread":youtube.read(d["path"] ?? "",plain:d["plain"]=="1")
  case "cover":youtube.chooseCover()
  // Welche Ordner sind beim Entpacken neu entstanden?
  case "unpacked":

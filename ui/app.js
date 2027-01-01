@@ -556,11 +556,12 @@ async function chosen([tag,path]){
 function selectEverything(){
  const a=document.activeElement
  if(a&&/^(INPUT|TEXTAREA)$/.test(a.tagName))a.select()
- else if(!$('dlg').open&&!$('ask').open)page===3?downloads.all():page===7&&grabber.all()
+ else if(!$('dlg').open&&!$('ask').open)page===3?downloads.all():page===7?grabber.all():page===5&&sharedAll()
 }
 document.addEventListener('mousedown',e=>{if(!$('ctx').contains(e.target))$('ctx').hidden=true})
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape')$('ctx').hidden=true
+ if(page===5&&e.metaKey&&e.key==='a'&&!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName||'')){e.preventDefault();sharedAll();return}
  const t=page===3?downloads:page===7?grabber:null
  if(!t||$('dlg').open||$('ask').open||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName||''))return
  if(e.metaKey&&e.key==='a'){e.preventDefault();t.all()}
@@ -865,12 +866,13 @@ function tagText(t){return t.artist+' – '+t.title+(t.album?' ('+t.album+(t.yea
 function tagWrite(v,t,keep){v.tag=t;v.status='Tags werden geschrieben …';merge();send('tag',{id:v.uuid,path:v.path,cover:t.cover||'',name:keep?'':(v.nr&&v.group&&settings.ytNumber?String(v.nr).padStart(3,'0')+' - ':'')+safe([t.artist,t.title].filter(Boolean).join(' - ')),title:t.title||'',artist:t.artist||'',album:t.album||'',album_artist:t.albumArtist||t.artist||'',date:t.year||'',genre:t.genre||'',track:t.track?t.track+(t.tracks?'/'+t.tracks:''):''})}
 function tagDone([id,path,bytes,err]){
  if(id==='editor')return editorSaved(path,err)
+ if(id==='batch')return batchDone(path,err)
  const v=videos.find(v=>v.uuid===id);if(!v)return
  if(err)log('Tags konnten nicht geschrieben werden: '+err,null,'bad');else v.tag?.artist&&log('Tags geschrieben: '+path.split('/').pop(),null,'ok')
  v.tagged=true;if(v.state==='done'){const e=past.find(e=>e.path===v.path);if(e){pastMove(e,v.path,path)}v.path=path;v.title=path.split('/').pop().replace(/\.\w+$/,'');v.status='Fertiggestellt';videoSave();merge();return}
  v.state='run';ytDone([id,path,bytes,''])
 }
-function tagPick(v){const e=past.find(e=>e.path===v.path)||past.find(e=>e.saveTo===v.path.slice(0,v.path.lastIndexOf('/')));sharedPick=e||null;show(5);editTags(v.path)}
+function tagPick(v){const e=past.find(e=>e.path===v.path)||past.find(e=>e.saveTo===v.path.slice(0,v.path.lastIndexOf('/')));sharedPick=e||null;sharedMany=e?[e]:[];show(5);editTags(v.path)}
 
 // ---- Kleiner Browser
 let web={active:'',tabs:[]},webSent='',webTip='',blockerText='Werbeblocker lädt …'
@@ -933,13 +935,13 @@ function remember(){
 }
 async function whereTo(){try{return await jd('/config/get',UNPACK,UNPACKCFG,'CustomExtractionPathEnabled')?await jd('/config/get',UNPACK,UNPACKCFG,'CustomExtractionPath'):''}catch{return ''}}
 function unpackedTo([key,to,inner]){const e=past.find(x=>x.key===key);if(!e)return;e.to=to;e.inner=inner.slice(0,60);stats.unpacked++;pastSave();log('„'+e.name+'“ entpackt nach '+to,null,'ok');joke('unpack');if(page===5)sharedFill()}
-let sharedKind='alle',sharedText='',sharedPick=null
+let sharedKind='alle',sharedText='',sharedPick=null,sharedMany=[],sharedFrom=null,sharedList=[]
 function sharedPage(p){
- editing=null
+ editing=null;sharedMany=sharedMany.filter(e=>past.includes(e))
  const bar=el('div',null,'row'),sel=el('select'),find=el('input'),b=(t,f)=>{const x=el('button',t);x.onclick=f;return x}
  for(const [v,t] of [['alle','Alles'],['to','Entpackte Ordner'],['file','Nur Dateien'],['music','Musik']]){const o=el('option',t);o.value=v;sel.append(o)};sel.value=sharedKind;sel.onchange=()=>{sharedKind=sel.value;sharedFill()}
  find.placeholder='Suchen';find.value=sharedText;find.oninput=()=>{sharedText=find.value.toLowerCase();sharedFill()}
- bar.append(sel,find,b('Zielordner öffnen',()=>sharedPick&&sharedOpen(sharedPick)),b('Download-Ordner',()=>send('folder',{path:folder})),b('Aus dem Verlauf nehmen',()=>{if(sharedPick){past=past.filter(x=>x!==sharedPick);sharedPick=null;pastSave();sharedFill()}}))
+ bar.append(sel,find,b('Zielordner öffnen',()=>sharedPick&&sharedOpen(sharedPick)),b('Download-Ordner',()=>send('folder',{path:folder})),b('Aus dem Verlauf nehmen',sharedForget))
  const box=el('div',null,'box list'),t=el('table');t.innerHTML='<thead><tr><th style="width:38%">Name</th><th style="width:10%">Größe</th><th style="width:13%">Datum</th><th>Liegt in</th></tr></thead><tbody id="shared"></tbody>';box.append(t)
  const low=el('div',null,'box');low.id='inside';p.classList.add('shared');p.append(bar,box,low);sharedFill()
  send('check',{paths:past.map(e=>e.to||e.saveTo).join('\n')})
@@ -949,34 +951,96 @@ function sharedOpen(e){send('folder',{path:e.to||e.saveTo})}
 function sharedFill(){
  const t=$('shared');if(!t)return;t.replaceChildren()
  const list=past.filter(e=>(sharedKind==='alle'||(sharedKind==='music'?e.files.some(isMusic):(sharedKind==='to')===!!e.to))&&(!sharedText||(e.name+' '+e.files.join(' ')).toLowerCase().includes(sharedText))).sort((a,b)=>b.at-a.at).slice(0,800)
+ sharedList=list
  for(const e of list){
   const row=t.insertRow(),c=row.insertCell(),at=e.to||e.saveTo;c.insertAdjacentHTML('beforeend',icon(e.to?'box':/\.(mkv|mp4|avi|mov|webm|m4a)$/i.test(e.files[0]||'')?'video':'add'));c.append(e.name);c.title=e.name
   row.insertCell().textContent=size(e.size);row.insertCell().textContent=new Date(e.at).toLocaleString('de-CH',{dateStyle:'short',timeStyle:'short'});const d=row.insertCell();d.textContent=(gone.has(at)?'(verschoben) ':'')+at.replace(/^\/Users\/[^/]+/,'~');d.title=at
-  if(gone.has(at))row.classList.add('off');if(e===sharedPick)row.classList.add('sel')
-  row.onmousedown=()=>{sharedPick=e;for(const x of t.rows)x.classList.toggle('sel',x===row);sharedInside()};row.ondblclick=()=>sharedOpen(e)
-  row.oncontextmenu=v=>{v.preventDefault();openMenu(v,'Shared Files',[{icon:'open',label:'Zielordner öffnen',bold:true,fn:()=>sharedOpen(e)},{icon:'links',label:'Ordner der Archive öffnen',fn:()=>send('folder',{path:e.saveTo})},{icon:'comment',label:'Tags bearbeiten …',off:!(e.files.length===1&&isMusic(e.files[0])&&!e.to),fn:()=>{sharedPick=e;sharedFill()}},{icon:'preview',label:'Datei öffnen',off:!e.path,fn:()=>send('launch',{path:e.path})},null,{icon:'cancel',label:'Aus dem Verlauf nehmen',fn:()=>{past=past.filter(x=>x!==e);pastSave();sharedFill()}}])}
+  if(gone.has(at))row.classList.add('off');if(e===sharedPick||sharedMany.includes(e))row.classList.add('sel')
+  row.onmousedown=v=>sharedClick(e,v);row.ondblclick=()=>sharedOpen(e)
+  row.oncontextmenu=v=>{v.preventDefault();if(sharedMany.length>1)return openMenu(v,sharedMany.length+' Einträge',[{icon:'comment',label:'Tags zusammen bearbeiten …',bold:true,off:!sharedMusic().length,fn:()=>batchOpen(sharedMusic())},null,{icon:'cancel',label:'Aus dem Verlauf nehmen',fn:sharedForget}]);openMenu(v,'Shared Files',[{icon:'open',label:'Zielordner öffnen',bold:true,fn:()=>sharedOpen(e)},{icon:'links',label:'Ordner der Archive öffnen',fn:()=>send('folder',{path:e.saveTo})},{icon:'comment',label:'Tags bearbeiten …',off:!(e.files.length===1&&isMusic(e.files[0])&&!e.to),fn:()=>{sharedPick=e;sharedMany=[e];sharedMark();sharedInside()}},{icon:'preview',label:'Datei öffnen',off:!e.path,fn:()=>send('launch',{path:e.path})},null,{icon:'cancel',label:'Aus dem Verlauf nehmen',fn:()=>{past=past.filter(x=>x!==e);pastSave();sharedFill()}}])}
  }
  if(!list.length)t.insertRow().insertCell().textContent='Noch nichts geladen.';if(!editing)sharedInside()
 }
 const isMusic=n=>/\.(mp3|m4a|opus|flac|ogg)$/i.test(n||'')
 let editing=null
 function pastMove(e,from,to){const a=from.split('/').pop(),b=to.split('/').pop();e.files=e.files.map(f=>f===a?b:f);if(e.path===from){e.path=to;if(e.name===a.replace(/\.\w+$/,''))e.name=b.replace(/\.\w+$/,'')}pastSave()}
+function sharedForget(){const out=new Set(sharedMany.length?sharedMany:[sharedPick]);past=past.filter(x=>!out.has(x));sharedPick=null;sharedMany=[];editing=null;pastSave();sharedFill()}
+function sharedMark(){const t=$('shared');sharedList.forEach((x,n)=>t.rows[n]?.classList.toggle('sel',sharedMany.includes(x)))}
+function sharedClick(e,v){
+ if(v.button===2||v.ctrlKey){if(sharedMany.includes(e))return;sharedMany=[e];sharedPick=sharedFrom=e}
+ else if(v.shiftKey&&sharedList.includes(sharedFrom)){const a=sharedList.indexOf(sharedFrom),b=sharedList.indexOf(e);sharedMany=sharedList.slice(Math.min(a,b),Math.max(a,b)+1);sharedPick=e}
+ else if(v.metaKey){if(!sharedMany.length&&sharedPick)sharedMany=[sharedPick];sharedMany=sharedMany.includes(e)?sharedMany.filter(x=>x!==e):[...sharedMany,e];sharedPick=sharedMany.at(-1)||null;sharedFrom=e}
+ else{sharedMany=[e];sharedPick=sharedFrom=e}
+ sharedMark();sharedInside()
+}
+function sharedAll(){sharedMany=[...sharedList];sharedPick=sharedMany[0]||null;sharedMark();sharedInside()}
+function sharedMusic(){return [...new Set(sharedMany.flatMap(e=>e.to?[]:e.files.filter(isMusic).map(f=>e.files.length===1&&e.path?e.path:e.saveTo+'/'+f)))]}
+
+// ---- Mehrere Lieder zusammen: leere Felder bleiben bei jedem Lied, wie sie sind
+function readTags(json){let d={};try{d=JSON.parse(json)}catch{};const t={};for(const src of [d.format?.tags,d.streams?.find(s=>s.codec_type==='audio')?.tags])for(const k in src||{})t[k.toLowerCase()]??=src[k];return [t,+d.format?.duration||0]}
+function batchOpen(paths){
+ if(!paths.length)return;if(paths.length===1)return editTags(paths[0])
+ paths=[...paths].sort((a,b)=>a.localeCompare(b,'de',{numeric:true}));editing={batch:paths,tags:{},found:{},cover:'',open:paths.length}
+ $('inside').replaceChildren(el('p',paths.length+' Lieder werden gelesen …'));for(const path of paths)send('tagread',{path,plain:'1'})
+}
+function batchShow(){
+ const e=editing,l=$('inside');if(!l)return;const g=el('div',null,'tagger'),pic=el('div',null,'cover'),form=el('div',null,'tagform');e.f={};e.first={}
+ pic.append(el('span','Cover für alle wählen'));pic.onclick=()=>send('cover')
+ for(const [k,n] of FIELDS){
+  const all=new Set(e.batch.map(p=>e.tags[p]?.[k]||'')),i=el('input');e.first[k]=i.value=all.size===1?[...all][0]:'';if(all.size>1)i.placeholder='verschieden, bleibt so'
+  if(k==='title'||k==='track'){i.disabled=true;i.placeholder='bleibt bei jedem Lied'};e.f[k]=i;const w=el('label');w.append(el('span',n),i);form.append(w)
+ }
+ const tickbox=(t,k)=>{const c=el('input');c.type='checkbox';e[k]=c;const w=el('label',null,'wide');w.append(c,' '+t);return w}
+ const row=el('div',null,'row'),b=(t,f)=>{const x=el('button',t);x.onclick=f;row.append(x);return x}
+ b('Alle speichern',batchSave);b('Jedes Lied im Internet suchen',batchSearch);const box=el('div',null,'batchlist');box.id='batchlist'
+ const right=el('div');right.append(el('b',e.batch.length+' Lieder zusammen bearbeiten'),form,tickbox('Nummern von 1 an durchzählen (nach Dateiname)','count'),tickbox('Dateien in „Interpret - Titel“ umbenennen','ren'),row,box);g.append(pic,right);l.replaceChildren(g);batchList()
+}
+function batchList(){const e=editing,b=$('batchlist');if(!b||!e?.batch)return;b.replaceChildren(...e.batch.map((p,n)=>{const t={...e.tags[p],...e.found[p]},x=el('div',(e.found[p]?'✓ ':'')+(n+1)+'.  '+(t.title?(t.artist?t.artist+' – ':'')+t.title:p.split('/').pop())+(t.album?'  ·  '+t.album:'')+(t.date?'  ·  '+t.date:''));x.title=p;return x}))}
+const tagFields=c=>({title:c.title,artist:c.artist,album:c.album,album_artist:c.albumArtist||c.artist,date:c.year||'',genre:c.genre||'',track:c.track?c.track+(c.tracks?'/'+c.tracks:''):''})
+async function batchSearch(){
+ const e=editing;let hit=0;log('Der Esel sucht '+e.batch.length+' Lieder …')
+ for(const p of e.batch){
+  const t=e.tags[p]||{},title=[t.artist,t.title].filter(Boolean).join(' - ')||p.split('/').pop().replace(/\.\w+$/,'').replace(/^\d+\s*[-.]\s*/,'')
+  try{const info={title,channel:t.artist||'',duration:t.length||0};let list=await tagSearch(info,false);if(!list[0]?.sure)list=await tagSearch(info,true);let c=list.find(o=>o.sure);if(editing!==e)return;if(c){c=await tagFinish(c,list,t.album);e.found[p]={...tagFields(c),cover:c.cover};hit++}}catch{}
+  if(editing!==e)return;batchList()
+ }
+ log(hit+' von '+e.batch.length+' Liedern sicher gefunden. Noch auf „Alle speichern“ klicken, der Rest bleibt unverändert.',null,hit?'ok':'bad')
+}
+let batchRun=null
+function batchSave(){
+ const e=editing;if(batchRun)return
+ const jobs=e.batch.map((p,n)=>{
+  const v={};for(const [k] of FIELDS){const typed=e.f[k].value.trim();v[k]=typed!==e.first[k]?typed:e.found[p]?.[k]||e.tags[p]?.[k]||''}
+  if(e.count.checked)v.track=(n+1)+'/'+e.batch.length
+  const cover=e.cover||e.found[p]?.cover||'';return {id:'batch',path:p,cover,keep:cover?'0':'1',name:e.ren.checked&&v.title?safe([v.artist,v.title].filter(Boolean).join(' - ')):'',...v}
+ })
+ batchRun={jobs,all:jobs.length,good:0,now:null,out:[]};batchNext()
+}
+function batchNext(){
+ const b=batchRun,j=b.jobs.shift()
+ if(!j){batchRun=null;log(b.good+' von '+b.all+' Liedern gespeichert.',null,b.good===b.all?'ok':'bad');if(page===5&&editing?.batch){editing=null;sharedFill();batchOpen(b.out)}return}
+ b.now=j;send('tag',j)
+}
+function batchDone(path,err){const b=batchRun;if(!b)return;if(err)log(b.now.path.split('/').pop()+': '+err,null,'bad');else b.good++;b.out.push(path);moved(b.now.path,path);batchNext()}
+function moved(old,path){if(old===path)return;for(const e of past)if(e.path===old||e.saveTo===old.slice(0,old.lastIndexOf('/')))pastMove(e,old,path);for(const v of videos)if(v.path===old){v.path=path;v.title=path.split('/').pop().replace(/\.\w+$/,'')}videoSave()}
 function sharedInside(){
  const e=sharedPick,l=$('inside');if(!l)return;editing=null
- if(!e){l.textContent='Eintrag anklicken zeigt den Inhalt, Doppelklick öffnet den Zielordner. Bei Musik lassen sich hier die Tags bearbeiten.';return}
+ if(sharedMany.length>1){const m=sharedMusic();if(m.length)return batchOpen(m);l.textContent=sharedMany.length+' Einträge gewählt. Darunter ist keine Musik.';return}
+ if(!e){l.textContent='Eintrag anklicken zeigt den Inhalt, Doppelklick öffnet den Zielordner. Bei Musik lassen sich hier die Tags bearbeiten, mit ⌘-Klick oder ⇧-Klick auch bei mehreren Liedern zusammen.';return}
  if(!e.to&&e.files.length===1&&isMusic(e.files[0]))return editTags(e.path||e.saveTo+'/'+e.files[0])
  send('files',{path:e.to||e.saveTo})
 }
 function fileList(names){
  const l=$('inside'),e=sharedPick;if(!l||!e||editing)return;const at=e.to||e.saveTo;if(!e.to)names=names.filter(n=>e.files.includes(n)).concat(names.filter(n=>!e.files.includes(n)))
- l.replaceChildren(el('b',(e.to?'Entpackt in ':'Liegt in ')+at));if(!names.length)l.append(el('p','Der Ordner ist leer oder wurde verschoben. Der Esel kennt nur den letzten Ort.'))
- for(const n of names){const x=el('div',null,'entry file');x.append(el('span',n));x.ondblclick=()=>send('launch',{path:at+'/'+n});if(isMusic(n)){const b=el('button','Tags …');b.onclick=()=>editTags(at+'/'+n);x.append(b)}l.append(x)}
+ const top=el('div',null,'file');top.append(el('b',(e.to?'Entpackt in ':'Liegt in ')+at)),l.replaceChildren(top);const songs=names.filter(isMusic);if(songs.length>1){const b=el('button','Tags bearbeiten …');b.onclick=()=>{const on=[...l.querySelectorAll('.file input:checked')].map(c=>at+'/'+c.value);batchOpen(on.length?on:songs.map(n=>at+'/'+n))};b.title='Angehakte Lieder, ohne Haken alle';const sp=el('span');top.append(sp,b)}if(!names.length)l.append(el('p','Der Ordner ist leer oder wurde verschoben. Der Esel kennt nur den letzten Ort.'))
+ for(const n of names){const x=el('div',null,'entry file');if(songs.length>1&&isMusic(n)){const c=el('input');c.type='checkbox';c.value=n;x.append(c)}x.append(el('span',n));x.ondblclick=()=>send('launch',{path:at+'/'+n});if(isMusic(n)){const b=el('button','Tags …');b.onclick=()=>editTags(at+'/'+n);x.append(b)}l.append(x)}
 }
 function editTags(path){editing={path};$('inside').replaceChildren(el('p','Tags werden gelesen …'));send('tagread',{path})}
 function tagRead([path,json,cover]){
+ const [t,length]=readTags(json)
+ if(editing?.batch){if(path in editing.tags||!editing.batch.includes(path))return;editing.tags[path]={...t,length};if(--editing.open===0)batchShow();return}
  if(!editing||editing.path!==path||!$('inside'))return
- let d={};try{d=JSON.parse(json)}catch{};const t={};for(const src of [d.format?.tags,d.streams?.find(s=>s.codec_type==='audio')?.tags])for(const k in src||{})t[k.toLowerCase()]??=src[k]
- editing={path,cover:'',length:+d.format?.duration||0,had:!!cover};editorShow({title:t.title,artist:t.artist,album:t.album,album_artist:t.album_artist,date:t.date,genre:t.genre,track:t.track},cover)
+ editing={path,cover:'',length,had:!!cover};editorShow({title:t.title,artist:t.artist,album:t.album,album_artist:t.album_artist,date:t.date,genre:t.genre,track:t.track},cover)
 }
 const FIELDS=[['title','Titel'],['artist','Interpret'],['album','Album'],['album_artist','Album-Interpret'],['track','Nummer im Album'],['date','Jahr'],['genre','Richtung']]
 function editorShow(t,cover){
@@ -995,13 +1059,13 @@ function editorSave(){
 }
 function editorSaved(path,err){
  if(err)return log('Tags konnten nicht gespeichert werden: '+err,null,'bad');log('Tags gespeichert: '+path.split('/').pop(),null,'ok')
- const old=editing?.path;if(old&&old!==path){for(const e of past)if(e.path===old||e.saveTo+'/'===old.slice(0,old.lastIndexOf('/')+1))pastMove(e,old,path);for(const v of videos)if(v.path===old){v.path=path;v.title=path.split('/').pop().replace(/\.\w+$/,'')}videoSave()}
+ const old=editing?.path;if(old)moved(old,path)
  if(page===5){if(old!==path)sharedFill();editTags(path)}
 }
 async function editorSearch(){
  const e=editing,now=()=>Object.fromEntries(FIELDS.map(([k])=>[k,e.f[k].value.trim()])),t=now(),a=await ask({title:'Tags suchen',text:'Interpret und Titel:',input:tagClean([t.artist,t.title||e.path.split('/').pop().replace(/\.\w+$/,'')].filter(Boolean).join(' - ')),ok:'Suchen'})
  const c=a&&await tagChoose(a.input,e.length);if(!c||editing!==e)return
- const set={title:c.title,artist:c.artist,album:c.album,album_artist:c.albumArtist||c.artist,date:c.year,genre:c.genre,track:c.track?c.track+(c.tracks?'/'+c.tracks:''):''};for(const k in set)if(set[k])e.f[k].value=set[k]
+ const set=tagFields(c);for(const k in set)if(set[k])e.f[k].value=set[k]
  if(c.cover){e.cover=c.cover;const p=document.querySelector('.cover');p?.replaceChildren(el('span','Neues Cover wird beim Speichern geladen'))}log('Gefunden: '+tagText(c)+'. Noch auf Speichern klicken.',null,'ok')
 }
 async function tagChoose(text,length){

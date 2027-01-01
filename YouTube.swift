@@ -153,11 +153,11 @@ import UniformTypeIdentifiers
  let k=max(300/i.size.width,300/i.size.height),w=i.size.width*k,h=i.size.height*k;i.draw(in:NSRect(x:(300-w)/2,y:(300-h)/2,width:w,height:h));NSGraphicsContext.restoreGraphicsState()
  return r.representation(using:.jpeg,properties:[.compressionFactor:0.85]).map{"data:image/jpeg;base64,"+$0.base64EncodedString()} ?? ""
  }
- func read(_ path:String){
- guard path.hasPrefix("/"),fm.fileExists(atPath:path) else{return tell("log","Die Datei gibt es nicht mehr an diesem Ort.")}
+ func read(_ path:String,plain:Bool){
+ guard path.hasPrefix("/"),fm.fileExists(atPath:path) else{tell("log","Nicht mehr an diesem Ort: "+(path as NSString).lastPathComponent);return tell("tagRead",[path,"{}",""])}
  Task{
  let info=await output("ffprobe",["-v","error","-show_format","-show_streams","-of","json",path])
- let cover=await output("ffmpeg",["-v","error","-i",path,"-an","-frames:v","1","-c:v","mjpeg","-f","image2pipe","-"])
+ let cover=plain ? Data():await output("ffmpeg",["-v","error","-i",path,"-an","-frames:v","1","-c:v","mjpeg","-f","image2pipe","-"])
  tell("tagRead",[path,String(decoding:info,as:UTF8.self),cover.isEmpty ? "":picture(cover)])
  }
  }
