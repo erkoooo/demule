@@ -15,19 +15,19 @@ jobs:
           mkdir -p /tmp/t && cd /tmp/t; G=https://github.com
           curl -fsSL "$G/phracker/MacOSX-SDKs/releases/download/11.3/MacOSX10.9.sdk.tar.xz" | tar xJ; S=/tmp/t/MacOSX10.9.sdk; ls $S/usr/lib | head -3
           P="python3 $GITHUB_WORKSPACE/mavericks/pruefen.py $S"
-          mkdir el && curl -fsSL $G/electron/electron/releases/download/v3.1.13/electron-v3.1.13-darwin-x64.zip -o e.zip && ditto -xk e.zip el; echo "== Electron 3.1.13"; /usr/libexec/PlistBuddy -c 'Print LSMinimumSystemVersion' el/Electron.app/Contents/Info.plist; $P el
-          mkdir cr && curl -fsSL $G/blueboxd/chromium-legacy/releases/download/stable/124.0.6367.207.1.tar.xz | tar xJ -C cr; echo "== Chromium Legacy"; find cr -maxdepth 3; /usr/libexec/PlistBuddy -c 'Print LSMinimumSystemVersion' cr/*/Contents/Info.plist cr/*/*/Contents/Info.plist; $P cr
-          for v in 11 8 ; do mkdir j$v; curl -fsSL "https://api.adoptium.net/v3/binary/latest/$v/ga/mac/x64/jdk/hotspot/normal/eclipse" | tar xz -C j$v --strip-components 1; echo "== Temurin $v"; j$v/Contents/Home/bin/java -version; $P j$v; done
-          for v in 11.0.2+9 11.0.11+9; do mkdir "a$v"; curl -fsSL "https://api.adoptium.net/v3/binary/version/jdk-${v/+/%2B}/mac/x64/jdk/hotspot/normal/eclipse" | tar xz -C "a$v" --strip-components 1; echo "== Temurin $v"; $P "a$v"; done
-          curl -s 'https://api.azul.com/metadata/v1/zulu/packages/?java_version=11&os=macos&arch=x64&archive_type=tar.gz&java_package_type=jdk&javafx_bundled=false&latest=true&page_size=3' | head -c 600; echo
-          U=$(curl -s 'https://api.azul.com/metadata/v1/zulu/packages/?java_version=11&os=macos&arch=x64&archive_type=tar.gz&java_package_type=jdk&javafx_bundled=false&latest=true&page_size=1' | python3 -c 'import json,sys;print(json.load(sys.stdin)[0]["download_url"])'); mkdir z11; curl -fsSL "$U" | tar xz -C z11 --strip-components 1; echo "== Zulu 11 $U"; $P z11
-          for v in 3.12.10 3.11.9; do curl -fsSL https://www.python.org/ftp/python/$v/python-$v-macos11.pkg -o py.pkg; rm -rf py$v; pkgutil --expand-full py.pkg py$v; echo "== Python $v"; ls py$v; $P py$v/Python_Framework.pkg/Payload; done
-          mkdir ff; for t in ffmpeg ffprobe; do curl -fsSL $G/eugeneware/ffmpeg-static/releases/download/b6.1.1/$t-darwin-x64.gz | gunzip > ff/$t; done; echo "== FFmpeg b6.1.1"; $P ff
-          mkdir qj; curl -fsSL $G/quickjs-ng/quickjs/releases/download/v0.19.0/qjs-darwin-x86_64 -o qj/qjs; echo "== QuickJS fertig"; $P qj
-          mkdir yd; curl -fsSL $G/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o yd/yt-dlp; python3 -c 'import zipfile;print([n for n in zipfile.ZipFile("yd/yt-dlp").namelist() if "ejs" in n][:6])'
+          (bash $GITHUB_WORKSPACE/mavericks/werkzeuge.sh $S /tmp/t/werk); echo "== Werkzeuge"; $P werk
+          werk/ffmpeg -v error -y -f lavfi -i sine=440:d=2 x.mp3 && werk/ffprobe -v error -show_entries format=duration,format_name x.mp3; echo 'console.log("qjs läuft",[1,2].at(-1))' > x.js; werk/qjs x.js; werk/qjs --version
+          for v in 11 17; do curl -s "https://api.azul.com/metadata/v1/zulu/packages/?java_version=$v&os=macos&arch=x64&archive_type=tar.gz&java_package_type=jre&javafx_bundled=false&release_status=ga&page_size=200" | python3 -c '
+          import json,sys
+          seen=set()
+          for r in json.load(sys.stdin):
+            v=".".join(map(str,r["java_version"]))
+            if v not in seen and "crac" not in r["name"]:seen.add(v);print(v,r["download_url"])'; done > zulu.txt; wc -l zulu.txt; head -3 zulu.txt
+          while read -r v u; do rm -rf z z.tgz; mkdir z; curl -fsSL "$u" -o z.tgz && tar xzf z.tgz -C z 2>/dev/null || continue; echo "== Zulu $v $(basename $u)"; $P z | cut -c1-300 | awk '/libawt.dyl|libjvm|libnet|bin.java |auff|Ordnung/' | head -5; done < zulu.txt
           du -sh *
       - if: always()
         run: |
+          cp -R /tmp/t/werk out/ 2>/dev/null
           cd out && git init -q -b versuch-ergebnis && git add -A
           git -c user.name=demule -c user.email=demule@users.noreply.github.com commit -qm "Versuch ${GITHUB_SHA::7}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" versuch-ergebnis
