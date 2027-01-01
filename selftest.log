@@ -1,0 +1,328 @@
+selftest.app: replacing existing signature
+oembed {"title": "LAKEY INSPIRED - By The Pool", "author_name": "LAKEY INSPIRED", "author_url": "https://www.youtube.com/@LAKEYINSPIRED", "type": "video", "height": 113, "width": 200, "version": "1.0", "provider_name": "YouTube", "provider_url": "https://www.youtube.com/", "thumbnail_height": 360, "thumbnail_width": 480, "thumbnail_url": "https://i.ytimg.com/vi/dHbqvXZoWeM/hqdefault.jpg"}
+Regel: 4 ##.adsbygoogle-box
+##.adsbygoogle-noablate
+##.adsbygoogle-wrapper
+##.adsbygoogle2
+##.Ad-Container:not(.adsbygoogle)
+== Phase 1 nach 354 s
+OK Motor bereit 37 s
+OK Linksammler [["Mein.Film",2],["Anderer.Film",1],["Noch.Einer",1]]
+BILD linksammler
+OK Priorität 
+OK nach oben 
+OK Ordner nach Art ["/Users/runner/Downloads/demule/Videos/Noch.Einer","/Users/runner/Downloads/demule/Mein.Film","/Users/runner/Downloads/demule/Anderer.Film"]
+OK läuft RUNNING
+OK Auswahl pausiert, Rest läuft [["Noch.Einer.mkv",true,true,3400000],["Mein.Film.part1.rar",false,false,2900000],["Mein.Film.part2.rar",true,true,3100000],["Anderer.Film.rar",true,true,600000]]
+OK Auswahl fortgesetzt [["Noch.Einer.mkv",true,true,3400000,"Download"],["Mein.Film.part1.rar",false,false,2900000,null],["Mein.Film.part2.rar",true,true,3100000,"Download"],["Anderer.Film.rar",true,true,600000,"Download"]]
+OK Stopp STOPPING
+OK entfernt, versteckt 
+OK bleibt weg 
+OK zurückgeholt [2900000,2900000]
+OK Name zurück 
+OK Bremse an 
+OK gebremst ["–","193 KB/s","Bremse  ↓ 193 KB/s"]
+OK 2. Klick hält an STOPPING
+OK 3. Klick lädt normal 
+OK Limit wieder wie vorher 
+OK freier Platz [{"frei":101310112133,"platte":"/"},{"frei":101310112133,"platte":"/"}]
+OK Platz-Meldung Der Stall ist zu klein: Es fehlen 838096.01 GB.Der Esel muss noch 838190.36 GB holen, auf deinem Mac sind nur 94.35 GB frei. Platz machen oder einen anderen Ordner wählen.Ordner zeigen×
+BILD platz
+OK Suche 1
+BILD suche
+OK Suche zu 
+OK entfernt 
+OK Einstellungen 12
+OK gespeichert 
+BILD entpacken
+OK Passwortliste ["eins","zwei"]
+Suche: 13 Treffer
+BILD optionen
+Enums [["IfFileExistsAction",[["OVERWRITE_FILE","Datei überschreiben"],["SKIP_FILE","Datei überspringen"],["AUTO_RENAME","neue Datei automatisch umbenennen"],["ASK_FOR_EACH_FILE","Nachfragen"]]],["AutoStartDownloadOption",[["ALWAYS",null],["ONLY_IF_EXIT_WITH_RUNNING_DOWNLOADS",null],["NEVER",null]]],["CleanupAfterDownloadAction",[["CLEANUP_IMMEDIATELY",null],["CLEANUP_ONCE_AT_STARTUP",null],["CLEANUP_AFTER_PACKAGE_HAS_FINISHED",null],["NEVER",null]]],["IfFileExistsAction",[["OVERWRITE_FILE","Datei überschreiben"],["SKIP_FILE","Datei überspringen"],["AUTO_RENAME","neue Datei automatisch umbenennen"],["ASK_FOR_EACH_FILE","Nachfragen"]]]]
+OK Konto geprüft [["deepbrid.com","Der API-Key wurde nicht angenommen."]]
+BILD konten
+OK Werbeblocker geladen Werbeblocker ist scharf.
+Frage: Deepbrid: The login type has changed From now on you need an API key to use your deepbrid account in JDownloader.You can find it here: deepbrid.com/devicesOk Abbrechen
+OK Browser /ergebnis?script=blockiert&ad=none
+OK Werbeskript blockiert 
+OK Werbefläche weg Werbeblocker ist scharf.
+OK Popup gesperrt 1
+OK CNL im Browser 
+OK DLC im Browser 
+BILD browser
+OK Skripte eingeschaltet, leiser Neustart 17 s
+OK Motor wieder da 
+OK Auslöser ["ON_ARCHIVE_EXTRACTED","ON_PACKAGE_FINISHED","ON_DOWNLOAD_CONTROLLER_START","ON_DOWNLOAD_CONTROLLER_STOPPED","ON_NEW_FILE","ON_NEW_LINK","ON_NEW_CRAWLER_JOB","ON_JDOWNLOADER_STARTED","INTERVAL","NONE"]
+Skript im Motor [{"eventTrigger":"ON_ARCHIVE_EXTRACTED","eventTriggerSettings":{},"id":77,"name":"Test","script":"writeFile(\"/Users/runner/Downloads/demule/skript.txt\",\"lief \"+archive.getName(),false);","enabled":true}] true
+SubPath vorher %PACKAGENAME%
+OK entpackt, Ordner gemerkt [["Mein.Release.2026.German.1080p","/Users/runner/Downloads/demule/Mein.Release.2026.German.1080p/Mein.Release.2026.German.1080p",["Mein.Release.2026.German.1080p"]]]
+Frage: Berechtigungen für Ereignis-Skripter benötigt! Das Ereignis 'Test' benötigt Berechtigungen für den Auslöser 'Archiventpacken beendet'.Das Skript versuchtcreate a local file and write to it.Möchtest Du das zulassen? We
+Dialoge [] false Berechtigungen für Ereignis-Skripter benötigt! []
+Dialoge danach [] false
+BILD shared
+Frage: Archivpasswort benötigt! Mein.FilmUm das Archiv zu entpacken, wird ein Passwort benötigt!Ok Abbrechen
+OK RAR entpackt [["Mein.Release.2026.German.1080p","/Users/runner/Downloads/demule/Mein.Release.2026.German.1080p/Mein.Release.2026.German.1080p",["Mein.Release.2026.German.1080p"]],["Mein.Film",null,null],["Echtes.RAR.Probe","/Users/runner/Downloads/demule/Echtes.RAR.Probe",["esel.mkv"]]]
+OK Fertig-Meldung „Echtes.RAR.Probe“ ist fertig und ausgepackt.Geladen und gestriegelt. Also das Paket, nicht der Esel.Öffnen×
+Frage: Berechtigungen für Ereignis-Skripter benötigt! Das Ereignis 'Test' benötigt Berechtigungen für den Auslöser 'Archiventpacken beendet'.Das Skript versuchtcreate a local file and write to it.Möchtest Du das zulassen? We
+BILD fertig
+Frage: An Error Occured:ID=77|Name=Test|Trigger=ON_ARCHIVE_EXTRACTED Wrapped org.jdownloader.extensions.eventscripter.EnvironmentException: Line 1java.lang.IllegalArgumentException: File already exists: /Users/runner/Downloads/demule/skrip
+OK Schon geladen „Echtes.RAR.Probe“ hattest du schon heute um 22:15.Der Esel schleppt es nochmal, wenn du es startest. Nötig ist es vielleicht nicht.Ordner öffnen×
+OK Nach dem letzten Download ["STOPPED_STATE",[["Mein.Film.part1.rar","done"],["Mein.Film.part2.rar","done"],["Anderer.Film.rar","done"],["Mein.Release.2026.German.1080p.zip","done"],["Echtes.RAR.Probe.rar","done"]]]
+OK Schlafen abgebrochen 
+OK Ordner im Blick 4
+OK Mini-Esel [270,68]
+BILD mini
+OK wieder groß [1024,738]
+BILD allgemein
+BILD weg
+OK läuft ausgeblendet weiter 15
+OK wieder da visible
+Archiv vorher [{"archiveId":"0b99910ef832ffdc9a6b4f7c6052a337ee139b3b23c3ac85f07eb119953af35e","archiveName":"Zweites.RAR.Probe","controllerId":-1,"controllerStatus":"NA","states":{"Zweites.RAR.Probe.rar":"INCOMPLETE"},"type":"RAR_SINGLE","settings":{"passwords":[],"archiveId":"0b99910ef832ffdc9a6b4f7c6052a337ee139b3b23c3ac85f07eb119953af35e"}}]
+OK Knopf da 
+OK Ziel gemerkt [{"archiveId":"0b99910ef832ffdc9a6b4f7c6052a337ee139b3b23c3ac85f07eb119953af35e","archiveName":"Zweites.RAR.Probe","controllerId":-1,"controllerStatus":"NA","states":{"Zweites.RAR.Probe.rar":"INCOMPLETE"},"type":"RAR_SINGLE","settings":{"extractPath":"/Users/runner/Downloads/demule/Ziel","passwords":[],"autoExtract":true,"archiveId":"0b99910ef832ffdc9a6b4f7c6052a337ee139b3b23c3ac85f07eb119953af35e"}}]
+BILD auspack
+OK dorthin entpackt [["/Users/runner/Downloads/demule/Ziel",["esel.mkv"]]]
+OK nochmal woanders [["/Users/runner/Downloads/demule/Ziel2",["esel.mkv"]]]
+OK nicht entpacken 
+OK wie immer [{"archiveId":"0b99910ef832ffdc9a6b4f7c6052a337ee139b3b23c3ac85f07eb119953af35e","archiveName":"Zweites.RAR.Probe","controllerId":-1,"controllerStatus":"NA","states":{"Zweites.RAR.Probe.rar":"COMPLETE"},"type":"RAR_SINGLE","settings":{"extractPath":"/Users/runner/Downloads/demule/Zweites.RAR.Probe/Zweites.RAR.Probe","passwords":[],"autoExtract":true,"archiveId":"0b99910ef832ffdc9a6b4f7c6052a337ee139b3b23c3ac85f07eb119953af35e"}}]
+Frage: Paket umbenennen  Leerzeichen durch Punkte ersetzen Punkte durch Leerzeichen ersetzen Filmtitel erkennen: Jahr in Klammern, alles danach weg Abgleichen mit TMDBUmbenennen Abbrechen
+OK Jahr erkannt Film X (1999)
+OK TMDB meldet falschen Schlüssel {"fehler":"TMDB kennt den Schlüssel nicht. Unter Options → Allgemein neu eintragen."}
+BILD umbenennen
+BILD esel
+DEIN LINK LAKEY INSPIRED - By The Pool / LAKEY INSPIRED
+TAG LAKEY INSPIRED - By The Pool => ["LAKEY INSPIRED – By The Pool (By The Pool, 2019), Rap/Hip Hop",1,"Cover","Deezer"]
+TAG Şımarık => ["Tarkan – Şımarık (Ölürüm Sana, 1997), Pop",1,"Cover","Deezer"]
+OK MP3 geschrieben /Users/runner/Downloads/demule/Tarkan - Şımarık.mp3
+IOServiceMatchingfailed for: AppleM2ScalerParavirtDriver
+OK Tag-Editor ["Şımarık","Tarkan","Ölürüm Sana","Tarkan","1/11","1997","Pop"]
+BILD tags
+OK von Hand geändert Türk Pop
+OK Cover bleibt 
+OK Mehrere Tags gelesen 
+BILD mehrere
+OK Mehrere gespeichert {"/Users/runner/Downloads/demule/zwei.mp3":{"title":"Lied Zwei","artist":"Neuer Interpret","album":"Gemeinsames Album","track":"2/2","encoder":"Lavf60.3.100","length":3.030204},"/Users/runner/Downloads/demule/eins.mp3":{"title":"Lied Eins","artist":"Neuer Interpret","album":"Gemeinsames Album","track":"1/2","encoder":"Lavf60.3.100","length":3.030204}}
+TAG Du hast => ["Rammstein – Du hast (Sehnsucht, 1997), Metal",5,"Cover","Deezer"]
+TAG Blinding Lights => ["The Weeknd – Blinding Lights (After Hours, 2019), R&B",9,"Cover","Deezer"]
+TAG Firuze => ["Sezen Aksu – Firuze (Firuze, 1982), Pop",1,"Cover","Deezer"]
+TAG Take on Me => ["a-ha – Take on Me (Hunting High and Low, 1984), Pop",1,"Cover","Deezer"]
+TAG Nilüfer => ["Müslüm Gürses – Nilüfer (Aşk Tesadüfleri Sever (Mucize ve Buluşma), 2006), Arabeske",5,"Cover","Deezer"]
+TAG Roller => ["Apache 207 – Roller (Roller, 2019), Rap/Hip Hop",1,"Cover","Deezer"]
+TAG Bohemian Rhapsody => ["Queen – Bohemian Rhapsody (A Night At The Opera, 1975), Rock",11,"Cover","Deezer"]
+TAG Urlaub Strandlied Nummer Acht => ["kein sicherer Treffer",[["Was ist Was","Expedition Tauchboot",0],["Was ist Was","Wasser macht Druck",0]]]
+OK Klassiker unangetastet 
+YouTube: [["LAKEY INSPIRED - By The Pool",null,null,null,0]] ["YouTube-Link wird geprüft …","YouTube: „LAKEY INSPIRED - By The Pool“ gefunden."]
+OK DLC ["sample.rar","nav_logo242.png","ic_wahlberg_product_core_48.png8.png","googlelogo_color_120x44dp.png"]
+Dialogtyp {"in":{"dontshowagainselected":"boolean","closereason":"class org.appwork.uio.CloseReason","text":"class java.lang.String"},"out":{"defaultmessage":"class java.lang.String","archivelinkids":"class org.jdownloader.extensions.extraction.ArchiveLinkStructure","okbuttontext":"class java.lang.String","archivename":"class java.lang.String","flags":"int","cancelbuttontext":"class java.lang.String","message":"class java.lang.String","title":"class java.lang.String","timeout":"int"}}
+Meldungen:
+deMule v0.9.2. Der Esel ist zurück!
+Der Motor wird einmalig geladen (JDownloader). Das dauert kurz.
+Der Motor startet …
+Werbeblocker ist scharf.
+Update wird eingespielt, der Motor startet neu …
+Der Motor startet …
+Der Esel ist bereit.
+Noch kein Konto. Unter Servers Deepbrid oder LinkSnappy eintragen.
+Links werden geprüft …
+Gestern hatte der Esel frei, heute wartet nichts.
+4 neue Links im Linksammler.
+Der Esel sortiert die Pakete nach Größe. Oder nach Geruch.
+„Noch.Einer“ kommt nach /Users/runner/Downloads/demule/Videos/Noch.Einer
+4 Links in die Downloads übernommen.
+Downloads laufen. Der Esel legt los.
+Mein.Film.part1.rar – Pausiert bei 17 %
+Mein.Film.part1.rar – Pausiert bei 18 %
+Anderer.Film.rar – Lädt weiter ab 586 KB
+1 Datei entfernt. ⌘Z holt sie zurück.
+Downloads angehalten.
+Rückgängig gemacht: 1 Eintrag entfernen.
+Rückgängig gemacht: Umbenennen.
+Downloads laufen. Der Esel legt los.
+Noch.Einer.mkv – Lädt weiter ab 3.53 MB
+Mein.Film.part1.rar – Lädt weiter ab 2.96 MB
+Mein.Film.part2.rar – Lädt weiter ab 3.24 MB
+Auf die Bremse getreten: Der Esel trabt nur noch mit höchstens 200 KB/s. Nochmal klicken hält an.
+Angehalten. Der nächste Klick auf „Disconnect“ lädt wieder normal.
+Downloads angehalten.
+Bremse gelöst. Der Esel rennt wieder mit voller Kraft.
+Downloads laufen. Der Esel legt los.
+Noch.Einer.mkv – Lädt weiter ab 6.54 MB
+Mein.Film.part1.rar – Lädt weiter ab 5.97 MB
+Mein.Film.part2.rar – Lädt weiter ab 6.16 MB
+Der Stall ist zu klein: Es fehlen 838096.01 GB. Der Esel muss noch 838190.36 GB holen, auf deinem Mac sind nur 94.35 GB frei. Platz machen oder einen anderen Ordner wählen.
+Downloads angehalten.
+1 Datei entfernt. ⌘Z holt sie zurück.
+Einstellung gespeichert: Gleichzeitige Downloads
+Einstellung gespeichert: Passwortliste (eins pro Zeile)
+Konto deepbrid.com wird geprüft …
+Konto deepbrid.com: Der API-Key wurde nicht angenommen.
+Deepbrid: The login type has changed
+Click’n’Load empfangen. Die Links kommen in den Linksammler.
+behaelter.dlc wird geöffnet …
+2 neue Links im Linksammler.
+Der Esel sortiert die Pakete nach Größe. Oder nach Geruch.
+sample.rar – Offline, die Datei gibt es nicht mehr.
+4 neue Links im Linksammler.
+Warteschlange steht.
+Skripte sind eingeschaltet.
+Skript gespeichert.
+Links werden geprüft …
+1 Link in die Downloads übernommen.
+Downloads laufen. Der Esel legt los.
+Mein.Film.part1.rar – Lädt weiter ab 6.06 MB
+Mein.Film.part2.rar – Lädt weiter ab 6.25 MB
+Anderer.Film.rar – Lädt weiter ab 781 KB
+1 neuer Link im Linksammler.
+Mein.Release.2026.German.1080p.zip – Fertig geladen (1.91 MB)
+Mein.Release.2026.German.1080p.zip – Entpacken OK
+Paket „Mein.Release.2026.German.1080p“ ist komplett: 1 Datei, 1.91 MB, nach 5 s.
+Berechtigungen für Ereignis-Skripter benötigt!
+„Mein.Release.2026.German.1080p“ entpackt nach /Users/runner/Downloads/demule/Mein.Release.2026.German.1080p/Mein.Release.2026.German.1080p
+Pünktlich wie die Bahn. Also, pünktlicher.
+Links werden geprüft …
+Mein.Film.part1.rar – Fertig geladen (15.26 MB)
+1 Link in die Downloads übernommen.
+Mein.Film.part2.rar – Fertig geladen (15.26 MB)
+Paket „Mein.Film“ ist komplett: 2 Dateien, 30.52 MB, nach 2 min 9 s.
+1 neuer Link im Linksammler.
+Der Esel schnuppert an den neuen Links.
+Archivpasswort benötigt! (Mein.Film)
+Mein.Film.part1.rar – Entpackungsfehler
+→ Das Paket geht nicht auf. Oft fehlt ein Teil oder das Passwort. Erst prüfen, ob alle Parts fertig sind.
+Mein.Film.part2.rar – Entpackungsfehler
+→ Das Paket geht nicht auf. Oft fehlt ein Teil oder das Passwort. Erst prüfen, ob alle Parts fertig sind.
+Echtes.RAR.Probe.rar – Fertig geladen (1.43 MB)
+Echtes.RAR.Probe.rar – Entpacken OK
+Paket „Echtes.RAR.Probe“ ist komplett: 1 Datei, 1.43 MB, nach 3 s.
+„Echtes.RAR.Probe“ entpackt nach /Users/runner/Downloads/demule/Echtes.RAR.Probe
+Geladen und gestriegelt. Also das Paket, nicht der Esel.
+Berechtigungen für Ereignis-Skripter benötigt!
+An Error Occured:ID=77|Name=Test|Trigger=ON_ARCHIVE_EXTRACTED
+Links werden geprüft …
+1 neuer Link im Linksammler.
+„Echtes.RAR.Probe“ hattest du schon heute um 22:15. Der Esel schleppt es nochmal, wenn du es startest. Nötig ist es vielleicht nicht.
+Nach dem letzten Download legt der Esel den Mac schlafen.
+Anderer.Film.rar – Fertig geladen (15.26 MB)
+Alles geladen. Der Esel macht Pause.
+Paket „Anderer.Film“ ist komplett: 1 Datei, 15.26 MB, nach 2 min 18 s.
+Downloads angehalten.
+Zugestellt. Unterschreiben musst du nicht, der Esel kann eh nicht lesen.
+Der Esel schwört, er hat nicht reingeguckt. Er fand es aber gut.
+Abgebrochen. Der Mac bleibt an.
+Der Esel hat „blick.dlc“ im Download-Ordner gefunden.
+blick.dlc wird geöffnet …
+sample.rar – Offline, die Datei gibt es nicht mehr.
+Gestern hatte der Esel frei, heute wartet nichts.
+4 neue Links im Linksammler.
+Neue Ladung im Stall.
+Links werden geprüft …
+1 Link in die Downloads übernommen.
+Downloads laufen. Der Esel legt los.
+„Zweites.RAR.Probe“ wird entpackt nach ~/Downloads/demule/Ziel.
+1 neuer Link im Linksammler.
+Zweites.RAR.Probe.rar – Fertig geladen (1.43 MB)
+Zweites.RAR.Probe.rar – Entpacken OK
+Alles geladen. Der Esel macht Pause.
+Paket „Zweites.RAR.Probe“ ist komplett: 1 Datei, 1.43 MB, nach 3 s.
+„Zweites.RAR.Probe“ entpackt nach /Users/runner/Downloads/demule/Ziel
+„Zweites.RAR.Probe“ wird entpackt nach ~/Downloads/demule/Ziel2.
+Steht im Stall und wartet auf dich.
+„Zweites.RAR.Probe“ entpackt nach /Users/runner/Downloads/demule/Ziel2
+„Zweites.RAR.Probe“ wird nicht entpackt.
+Der Esel schwört, er hat nicht reingeguckt. Er fand es aber gut.
+Downloads angehalten.
+Tags geschrieben: Tarkan - Şımarık.mp3
+Tarkan - Şımarık.mp3 – Fertig geladen (855 KB)
+Alles geladen. Der Esel macht Pause.
+Paket „Tarkan - Şımarık“ ist komplett: 1 Datei, 855 KB.
+Der Esel ist da, die Post kommt erst morgen.
+Tags gespeichert: Tarkan - Şımarık.mp3
+2 von 2 Liedern gespeichert.
+YouTube-Link wird geprüft …
+YouTube: „LAKEY INSPIRED - By The Pool“ gefunden.
+test.dlc wird geöffnet …
+1 neuer Link im Linksammler.
+Der Esel sortiert die Pakete nach Größe. Oder nach Geruch.
+sample.rar – Offline, die Datei gibt es nicht mehr.
+Downloads laufen. Der Esel legt los.
+4 neue Links im Linksammler.
+Downloads angehalten.
+OK Motor beendet
+== Phase 2 nach 22 s
+OK Motor bereit 6 s
+OK Liste nach Neustart noch da [["Mein.Film.part1.rar",16000000,true],["Mein.Film.part2.rar",16000000,true],["Anderer.Film.rar",16000000,true],["Mein.Release.2026.German.1080p.zip",2000210,true],["Echtes.RAR.Probe.rar",1500067,true],["Zweites.RAR.Probe.rar",1500067,true]]
+OK weitergeladen [["Mein.Film.part1.rar","Entpackungsfehler"],["Mein.Film.part2.rar","Entpackungsfehler"],["Anderer.Film.rar","Fertiggestellt"],["Mein.Release.2026.German.1080p.zip","Entpacken OK"],["Echtes.RAR.Probe.rar","Entpacken OK"],["Zweites.RAR.Probe.rar","Entpacken OK"]]
+BILD transfers
+OK aufgeräumt 
+OK Motor beendet
+OK Mein.Film/Mein.Film.part1.rar vollständig
+OK Mein.Film/Mein.Film.part2.rar vollständig
+OK Anderer.Film/Anderer.Film.rar vollständig
+lief Mein.Release.2026.German.1080p OK Skript lief
+/Users/runner/Downloads/demule
+/Users/runner/Downloads/demule/Anderer.Film
+/Users/runner/Downloads/demule/Anderer.Film/Anderer.Film.rar
+/Users/runner/Downloads/demule/Echtes.RAR.Probe
+/Users/runner/Downloads/demule/Echtes.RAR.Probe/esel.mkv
+/Users/runner/Downloads/demule/Echtes.RAR.Probe/Echtes.RAR.Probe.rar
+/Users/runner/Downloads/demule/Tarkan - Şımarık.mp3
+/Users/runner/Downloads/demule/Ziel
+/Users/runner/Downloads/demule/Ziel/esel.mkv
+/Users/runner/Downloads/demule/Mein.Release.2026.German.1080p
+/Users/runner/Downloads/demule/Mein.Release.2026.German.1080p/Mein.Release.2026.German.1080p
+/Users/runner/Downloads/demule/Mein.Release.2026.German.1080p/Mein.Release.2026.German.1080p/info.nfo
+/Users/runner/Downloads/demule/Mein.Release.2026.German.1080p/Mein.Release.2026.German.1080p/film.mkv
+/Users/runner/Downloads/demule/Mein.Release.2026.German.1080p/Mein.Release.2026.German.1080p.zip
+/Users/runner/Downloads/demule/Zweites.RAR.Probe
+/Users/runner/Downloads/demule/Zweites.RAR.Probe/Zweites.RAR.Probe.rar
+/Users/runner/Downloads/demule/blick.dlc
+/Users/runner/Downloads/demule/Mein.Film
+/Users/runner/Downloads/demule/Mein.Film/Mein.Film.part1.rar
+/Users/runner/Downloads/demule/Mein.Film/Mein.Film.part2.rar
+/Users/runner/Downloads/demule/Videos
+/Users/runner/Downloads/demule/Videos/Noch.Einer
+/Users/runner/Downloads/demule/Videos/Noch.Einer/Noch.Einer.mkv.part
+/Users/runner/Downloads/demule/Ziel2
+/Users/runner/Downloads/demule/Ziel2/esel.mkv
+/Users/runner/Downloads/demule/zwei.mp3
+/Users/runner/Downloads/demule/eins.mp3
+/Users/runner/Downloads/demule/skript.txt
+Argument '/Users/runner/Downloads/demule/Tarkan - Şımarık.mp3' provided as input filename, but '/Users/runner/Downloads/demule/eins.mp3' was already specified.
+OK Umlaute sauber gespeichert
+deno arm64 ab macOS: 12.0 
+deno 2.9.10 (stable, release, aarch64-apple-darwin)
+yt-dlp_macos x86_64 arm64 ab macOS: 10.13 11.0 
+2026.12.12
+test/selftest.sh: line 42:  2903 Terminated: 15          python3 test/server.py > out/server.log 2>&1
+Dauer yt-dlp 418 ms, deno 65 ms
+Dauer yt-dlp 507 ms, deno 41 ms
+[debug] JS runtimes: deno-2.9.10
+[debug] Request Handlers: urllib, requests, websockets, curl_cffi
+[debug] [youtube] [pot] PO Token Providers: none
+[debug] [youtube] [pot] PO Token Cache Providers: memory
+[debug] [youtube] [pot] PO Token Cache Spec Providers: webpo
+[debug] [youtube] [jsc] JS Challenge Providers: bun (unavailable), deno, node (unavailable), quickjs (unavailable)
+[youtube] Extracting URL: https://www.youtube.com/watch?v=dHbqvXZoWeM
+[youtube] dHbqvXZoWeM: Downloading webpage
+[youtube] dHbqvXZoWeM: Downloading tv samsung client config
+[debug] [youtube] tv_samsung: Forcing "tcl" variant for player e03ac44d
+        original url = /s/player/e03ac44d/player_es6_tcl.vflset/en_US/base.js
+[youtube] dHbqvXZoWeM: Downloading player e03ac44d-tcl
+[youtube] dHbqvXZoWeM: Downloading tv samsung player API JSON
+[debug] [youtube] dHbqvXZoWeM: tv_samsung player response playability status: LOGIN_REQUIRED
+Prüfung gesamt 1806 ms
+[debug] JS runtimes: deno-2.9.10
+[debug] Request Handlers: urllib, requests, websockets, curl_cffi
+[debug] [youtube] [pot] PO Token Providers: none
+[debug] [youtube] [pot] PO Token Cache Providers: memory
+[debug] [youtube] [pot] PO Token Cache Spec Providers: webpo
+[debug] [youtube] [jsc] JS Challenge Providers: bun (unavailable), deno, node (unavailable), quickjs (unavailable)
+[youtube] Extracting URL: https://www.youtube.com/watch?v=dHbqvXZoWeM
+[youtube] dHbqvXZoWeM: Downloading webpage
+[youtube] dHbqvXZoWeM: Downloading tv samsung client config
+[debug] [youtube] tv_samsung: Forcing "tcl" variant for player e03ac44d
+        original url = /s/player/e03ac44d/player_es6_tcl.vflset/en_US/base.js
+[youtube] dHbqvXZoWeM: Downloading player e03ac44d-tcl
+[youtube] dHbqvXZoWeM: Downloading tv samsung player API JSON
+[debug] [youtube] dHbqvXZoWeM: tv_samsung player response playability status: LOGIN_REQUIRED
+Prüfung gesamt 1629 ms
