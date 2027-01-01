@@ -2,12 +2,12 @@ const $=id=>document.getElementById(id)
 function send(action,fields={}){window.webkit.messageHandlers.app.postMessage({action,...fields})}
 function icon(id){return '<i style="display:inline-block;vertical-align:middle;margin-right:3px;width:16px;height:16px;background:var(--'+(id==='video'?'film':id==='box'?'zip':'arrow')+')"></i>'}
 function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
-$('titlebar').onmousedown=e=>{if(e.target.tagName!='BUTTON')send('drag')}
+$('titlebar').onmousedown=e=>{if(e.target.tagName==='BUTTON')return;if(e.detail===2)send('min');else send('drag')}
 
 // ---- Leiste und Seiten
 const labels=['Disconnect','Kad','Servers','Transfers','Search','Shared Files','Messages','IRC','Statistics','Options','Tools','Help']
 const tips=['Alle Downloads anhalten oder weiterlaufen lassen','Motor und Verbindung','Konten für Deepbrid, LinkSnappy und alle Hoster','Alle Downloads','Kleiner Browser mit Werbeblocker','Geladene Dateien und entpackte Ordner','Alles, was der Esel zu melden hat','Linksammler: neue Links prüfen und starten','Live-Statistik','Alle Einstellungen','Updates und Werkzeuge','Hilfe']
-const settings={clipboard:false,autostart:false,home:'https://duckduckgo.com/',blocker:true,split:0,sort:{},youtube:false,ytStamp:0,ytQuality:'best',ytParallel:3,ytFolder:'',dirMusic:'',dirVideo:'',dirArchive:'',ytMode:'video',ytList:'ask',ytAudio:'mp3',ytTags:true,ytNumber:true,ytSubs:false,ytLang:'de,en',ytCover:true,lastUpdate:0}
+const settings={clipboard:false,autostart:false,home:'https://duckduckgo.com/',cols:{},blocker:true,split:0,sort:{},youtube:false,ytStamp:0,ytQuality:'best',ytParallel:3,ytFolder:'',dirMusic:'',dirVideo:'',dirArchive:'',ytMode:'video',ytList:'ask',ytAudio:'mp3',ytTags:true,ytNumber:true,ytSubs:false,ytLang:'de,en',ytCover:true,lastUpdate:0}
 const stats={since:0,starts:0,total:0,files:0,packs:0,bad:0,unpacked:0,popups:0,peak:0,seconds:0,hours:{},days:{},hosts:{}}
 const videos=[],QUALITY=[['best','Beste Qualität'],['2160','4K (2160p)'],['1440','1440p'],['1080','1080p'],['720','720p'],['480','480p'],['audio','Musik (nur Ton)']]
 let page=3,historyData=[],motor={state:'start',text:'Der Motor startet …',version:''},ready=false,dlState='IDLE',speed=0,folder=''
@@ -85,6 +85,7 @@ function log(msg,item,kind){
  $('status').textContent=text
  const e={t:now,k:kind,x:text};book.push(e);if(book.length>4000)book.splice(0,500)
  if(!bookTimer)bookTimer=setTimeout(()=>{bookTimer=0;send('store',{name:'protokoll',text:JSON.stringify(book.slice(-3000))})},4000)
+ if(kind==='bad'){const w=why(msg);if(w)eselSagt((item?'„'+item.name+'“: ':'')+msg.replace(/:\s*(getaddrinfo|connect |read |Error|ERR_|HTTP|java\.).*$/i,'.').slice(0,110),w)}
  const open=$('messages');if(open&&bookFits(e)){const low=open.scrollHeight-open.scrollTop-open.clientHeight<40;open.append(bookLine(e));if(low)open.scrollTop=open.scrollHeight}
 }
 const QUIPS={
@@ -97,8 +98,47 @@ const QUIPS={
 let quip=0
 function joke(kind,always){const now=Date.now();if(!always&&now-quip<45000)return;quip=now;const l=QUIPS[kind];log(l[Math.floor(Math.random()*l.length)],null,'fun')}
 // Kurze Erklärung zu Meldungen vom Hoster: was ist los, was passiert jetzt
-const WHY=[[/offline|nicht gefunden|file not found|gelöscht/i,'Die Datei gibt es beim Hoster nicht mehr. Da hilft nur ein anderer Link.'],[/kurzzeitig nicht|temporar|unavailable|503|502/i,'Der Hoster antwortet gerade nicht. JDownloader versucht es später von selbst nochmal.'],[/captcha/i,'Hier muss erst ein Captcha gelöst werden.'],[/passwor/i,'Zum Entpacken fehlt das Passwort. Unter Options → Entpacken eintragen, dann „Jetzt entpacken“.'],[/premium|konto|account|traffic|limit|quota/i,'Das Konto reicht dafür gerade nicht. Unter Servers nachsehen, ob es noch Volumen hat und den Hoster unterstützt.'],[/network|netzwerk|verbindung|connect|timeout/i,'Die Verbindung ist abgerissen. Es geht automatisch weiter, sobald sie wieder da ist.'],[/speicher|disk|space|platz/i,'Auf der Festplatte ist zu wenig Platz.'],[/crc|hash|beschädigt|corrupt|defekt/i,'Die Datei ist beschädigt angekommen. „Von vorn laden“ hilft meistens.'],[/existiert bereits|exists/i,'Die Datei liegt schon im Zielordner.'],[/entpack.*fehl|extract.*fail/i,'Beim Entpacken ging etwas schief. Oft fehlt ein Teil oder das Passwort.']]
+const WHY=[
+ [/nicht angeschlossen|no such file|not mounted/i,'Der Ordner ist weg, in den der Esel abladen soll. Ist die Festplatte angesteckt?'],
+ [/speicher|disk|no space|zu wenig platz|not enough/i,'Der Stall ist voll: Auf der Festplatte ist zu wenig Platz. Etwas löschen, dann Rechtsklick → Fortsetzen.'],
+ [/schreib|write|permission|berechtigung|read.?only/i,'Der Esel darf in diesen Ordner nichts legen. Unter Options → Downloads einen anderen Ordner wählen.'],
+ [/passwor/i,'Das Paket hat ein Schloss und der Esel keinen Schlüssel. Passwort unter Options → Entpacken eintragen, dann Rechtsklick → Mehr → Jetzt entpacken.'],
+ [/crc|hash|beschädigt|corrupt|defekt/i,'Das Paket ist unterwegs kaputtgegangen. Rechtsklick → Mehr → Von vorn laden hilft meistens.'],
+ [/entpack.*fehl|extract.*fail|fehler.*entpack|volume|part fehlt/i,'Das Paket geht nicht auf. Oft fehlt ein Teil oder das Passwort. Erst prüfen, ob alle Parts fertig sind.'],
+ [/getaddrinfo|ENOTFOUND|offline.*internet|internet.*offline|network|netzwerk|verbindung|connect|timeout|timed out/i,'Die Leitung ist tot, der Esel kommt nicht durch. Internet prüfen, danach geht es von selbst weiter.'],
+ [/kurzzeitig nicht|temporar|unavailable|50[234]/i,'Beim Hoster macht gerade keiner auf. Der Esel klopft später von selbst nochmal an.'],
+ [/offline|nicht gefunden|file not found|gelöscht|404/i,'Beim Hoster liegt diese Datei nicht mehr. Da hilft nur ein anderer Link.'],
+ [/captcha/i,'Der Hoster will wissen, ob du ein Mensch bist. Der Esel ist keiner, das Captcha musst du lösen.'],
+ [/premium|konto|account|traffic|limit|quota|guthaben/i,'Das Konto reicht dafür gerade nicht. Unter Servers nachsehen, ob es noch Volumen hat und den Hoster kann.'],
+ [/existiert bereits|exists/i,'Die Datei liegt schon im Zielordner. Zweimal schleppt der Esel nicht.'],
+ [/youtube|anmeldung|login|sign in/i,'YouTube lässt den Esel nicht rein. Unter Servers neu anmelden und nochmal versuchen.'],
+ [/motor|jdownloader/i,'Der Motor stottert. Unter Tools den Motor neu starten, die Downloads bleiben erhalten.'],
+ [/tag|lied|cover/i,'Die Datei lässt sich nicht beschriften. Vielleicht ist sie gerade offen oder schreibgeschützt.'],
+ [/skript/i,'Im Skript steckt ein Fehler. Der Esel führt es lieber nicht aus.'],
+ [/werbeblocker/i,'Der Esel findet seine Werbelisten nicht. deMule einmal neu starten.']]
 function why(s){const w=WHY.find(w=>w[0].test(s));return w?w[1]:''}
+// Kleine Sprechblase vom Esel, wenn etwas schiefgeht: was ist los und was hilft
+let eselUhr=0;const eselSchon=new Map()
+function eselSagt(titel,text,taste,fn){
+ const now=Date.now(),k=titel+text;if(!taste&&now-(eselSchon.get(k)||0)<60000)return;eselSchon.set(k,now)
+ let b=$('esel');if(!b){b=el('div');b.id='esel';document.body.append(b)}
+ const zu=()=>{b.hidden=true},x=el('button','×');x.title='Schließen';x.onclick=zu
+ const t=el('div');t.append(el('b',titel),el('p',text));if(taste){const q=el('button',taste);q.onclick=()=>{zu();fn()};t.append(q)}
+ b.replaceChildren(el('i'),t,x);b.hidden=false;clearTimeout(eselUhr);eselUhr=setTimeout(zu,taste?14000:9000)
+}
+// Öffnen, und wenn es nicht geht, sagen warum
+const fragen=[]
+function gibtEs(paths){return new Promise(r=>{fragen.push(r);send('check',{paths:paths.join('\n')})})}
+async function oeffne(art,path){
+ if(!path)return
+ const disk=/^\/Volumes\/([^/]+)/.exec(path),oben=path.slice(0,path.lastIndexOf('/')),name=path.split('/').pop(),da=new Set(await gibtEs([path,path+'.part',oben,...(disk?[disk[0]]:[])]))
+ if(da.has(path)||art==='launch'&&da.has(path+'.part'))return send(art,{path})
+ const sag=(t,x,...m)=>{log(t+' '+x,null,'');eselSagt(t,x,...m)}
+ if(disk&&!da.has(disk[0]))return sag('Die Festplatte „'+disk[1]+'“ ist nicht da.','Dort hat der Esel alles abgelegt. Platte anschließen und einschalten, dann nochmal öffnen.')
+ if(art==='folder')return sag('Der Ordner „'+name+'“ ist weg.','Er wurde verschoben, umbenannt oder gelöscht. Der Esel hat ihn nicht gefressen, ehrlich. Vielleicht liegt er im Papierkorb.','Ordner darüber öffnen',()=>send('folder',{path:oben}))
+ if(da.has(oben))return sag('„'+name+'“ liegt nicht mehr hier.','Der Ordner ist noch da, die Datei nicht. Nach dem Entpacken räumt der Esel Archive weg, sonst wurde sie verschoben oder gelöscht.','Ordner öffnen',()=>send('folder',{path:oben}))
+ sag('„'+name+'“ ist mitsamt Ordner weg.','Der ganze Ordner wurde verschoben, umbenannt oder gelöscht. Vielleicht liegt er im Papierkorb.')
+}
 let bookKind='alle',bookText=''
 function bookFits(e){return (bookKind==='alle'||e.k===bookKind)&&(!bookText||e.x.toLowerCase().includes(bookText))}
 function bookLine(e){const d=el('div',null,'k-'+e.k);d.append(el('i',new Date(e.t).toLocaleString('de-CH',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'})),el('span',e.x));return d}
@@ -148,7 +188,7 @@ async function connected(){
 function restore(d){
  const read=(t,f)=>{try{const v=JSON.parse(t);if(v)f(v)}catch{}}
  read(d.settings,v=>Object.assign(settings,v));read(d.protokoll,v=>{if(Array.isArray(v))book=[...v,...book]});read(d.verlauf,v=>{if(Array.isArray(v))past=v});read(d.statistik,v=>Object.assign(stats,v));read(d.videos,v=>{for(const x of v){if(x.state==='run')x.state='wait';x.speed=0;videos.push(x)}})
- stats.starts++;if(!stats.since)stats.since=Date.now();paintHeads();applySplit()
+ stats.starts++;if(!stats.since)stats.since=Date.now();paintHeads();applySplit();document.querySelectorAll('table[data-tree],table[data-cols]').forEach(colApply)
  if(!settings.blocker)send('web',{cmd:'blocker',on:'0'})
  send('clipboard',{on:settings.clipboard?'1':'0'})}
 function saveSettings(){send('save',{settings:JSON.stringify(settings)})}
@@ -170,7 +210,8 @@ class Tree{
   body.closest('.box').addEventListener('mousedown',e=>{if(!e.target.closest('tr'))this.select([])})
  }
  set(packages,links){this.packages=packages;this.links=links;this.paint()}
- open(p){return this.shut.has(p.uuid)?!this.shut.get(p.uuid):p.childCount<=30}
+ // Pakete kommen immer zugeklappt an, im Linksammler wie in den Downloads
+ open(p){return this.shut.has(p.uuid)?!this.shut.get(p.uuid):!!this.filtering}
  paint(){
   const kids=new Map();for(const l of this.links){if(!kids.has(l.packageUUID))kids.set(l.packageUUID,[]);kids.get(l.packageUUID).push(l)}
   const want=[]
@@ -208,7 +249,7 @@ class Tree{
   c.title=d.name
  }
  toggle(p){this.shut.set(p.uuid,this.open(p));this.paint()}
- twice(r){if(r.pkg)this.toggle(r.data);else if(r.data.finished){const p=this.packages.find(p=>p.uuid===r.data.packageUUID);if(p)send('reveal',{path:p.saveTo+'/'+r.data.name})}}
+ twice(r){if(r.pkg)this.toggle(r.data);else if(r.data.finished){const p=this.packages.find(p=>p.uuid===r.data.packageUUID);if(p)oeffne('reveal',p.saveTo+'/'+r.data.name)}}
  selected(){return this.order.filter(r=>r.classList.contains('sel'))}
  select(rows){for(const r of this.rows.values())r.classList.toggle('sel',rows.includes(r));this.anchor=rows[0]||null}
  all(){for(const r of this.order)r.classList.add('sel')}
@@ -248,10 +289,33 @@ function setSort(tree,key,dir){
 function paintHeads(){document.querySelectorAll('th[data-key]').forEach(h=>{const o=settings.sort[h.closest('table').dataset.tree],on=o&&o.key===h.dataset.key;h.textContent=SORT[h.dataset.key][0]+(on?(o.dir>0?'  ▲':'  ▼'):'');h.title='Klick: aufsteigend, absteigend, normal. Rechtsklick: mehr Sortierungen.'})}
 document.querySelectorAll('th[data-key]').forEach(h=>{
  const tree=()=>h.closest('table').dataset.tree==='d'?downloads:grabber
- h.onclick=()=>setSort(tree(),h.dataset.key)
+ h.onclick=()=>{if(!colDrag)setSort(tree(),h.dataset.key)}
  h.oncontextmenu=e=>{e.preventDefault();const t=tree(),o=settings.sort[t.id],keys=t===downloads?['name','added','finished','size','progress','speed','eta','host','status','prio']:['name','added','size','host','status','prio']
-  openMenu(e,'Sortieren nach',[{label:'Normal (wie hinzugefügt)',on:!o,fn:()=>setSort(t)},null,...keys.map(k=>({label:SORT[k][0],on:o?.key===k,sub:[{label:'▲  Aufsteigend',on:o?.key===k&&o.dir>0,fn:()=>setSort(t,k,1)},{label:'▼  Absteigend',on:o?.key===k&&o.dir<0,fn:()=>setSort(t,k,-1)}]}))])}
+  openMenu(e,'Sortieren nach',[{label:'Normal (wie hinzugefügt)',on:!o,fn:()=>setSort(t)},{label:'Spaltenbreiten zurücksetzen',off:!settings.cols[t.id],fn:()=>{delete settings.cols[t.id];saveSettings();colApply(h.closest('table'))}},null,...keys.map(k=>({label:SORT[k][0],on:o?.key===k,sub:[{label:'▲  Aufsteigend',on:o?.key===k&&o.dir>0,fn:()=>setSort(t,k,1)},{label:'▼  Absteigend',on:o?.key===k&&o.dir<0,fn:()=>setSort(t,k,-1)}]}))])}
 })
+// ---- Spalten mit der Maus breiter oder schmaler ziehen. Die letzte füllt den Rest.
+let colDrag=null
+const colHeads=t=>[...t.tHead.rows[0].cells],colKey=t=>t.dataset.tree||t.dataset.cols
+function colApply(t){
+ const w=settings.cols[colKey(t)],h=colHeads(t),ok=w&&w.length===h.length
+ h.forEach((c,i)=>{if(c.start===undefined)c.start=c.style.width;c.style.width=ok?(i<h.length-1?w[i]+'px':''):c.start})
+ t.style.minWidth='100%';t.style.width=ok?w.reduce((a,b)=>a+b,0)+'px':'';downloads.paint()
+}
+function colAt(e){ // rechter Rand einer Spalte, oder linker Rand der nächsten
+ const c=e.target.closest?.('table[data-tree] th,table[data-cols] th');if(!c)return null
+ const q=c.getBoundingClientRect(),h=colHeads(c.closest('table')),i=h.indexOf(c),n=q.right-e.clientX<6?i:e.clientX-q.left<5?i-1:-1
+ return n>=0?{t:c.closest('table'),n}:null
+}
+addEventListener('mousemove',e=>{
+ if(!colDrag){document.body.classList.toggle('colsize',!!colAt(e));return}
+ const d=colDrag,w=[...d.w];w[d.n]=Math.max(28,Math.round(d.w[d.n]+e.clientX-d.x));settings.cols[colKey(d.t)]=w;colApply(d.t)
+})
+addEventListener('mousedown',e=>{
+ const a=e.button===0&&colAt(e);if(!a)return
+ e.preventDefault();e.stopPropagation();const w=colHeads(a.t).map(c=>Math.round(c.getBoundingClientRect().width));if(a.n<w.length-1)w[w.length-1]=Math.min(w[w.length-1],80)
+ colDrag={...a,x:e.clientX,w}
+},true)
+addEventListener('mouseup',()=>{if(colDrag){saveSettings();setTimeout(()=>{colDrag=null})}},true)
 const downloads=new Tree($('downloads'),7,function(r,d){
  const c=r.cells,run=r.pkg?d.kids.some(l=>l.running):d.running;this.name(r,d)
  set(c[1],d.bytesLoaded>0&&d.bytesTotal>d.bytesLoaded?size(d.bytesLoaded)+' / '+size(d.bytesTotal):size(d.bytesTotal))
@@ -362,7 +426,7 @@ function tell(list){
    if(b.k==='done'&&a.k!=='done'){ready++;stats.files++;log('Fertig geladen ('+size(l.bytesTotal)+')',l,'ok');if(b.s&&b.s!=='Fertiggestellt'&&!/%/.test(b.s))log(b.s,l)}
    else if(b.k==='run'&&a.k!=='run'){const n=failed.get(l.uuid)||0;log(n?'Neuer Versuch, Nummer '+(n+1):l.bytesLoaded>0?'Lädt weiter ab '+size(l.bytesLoaded):'Startet bei '+l.host,l);joke('start')}
    else if(b.k==='error'&&(a.k!=='error'||a.s!==b.s)&&!/\d+\s*(s|m|h|%)\b/.test(b.s)){
-    failed.set(l.uuid,(failed.get(l.uuid)||0)+1);stats.bad++;log(b.s,l,'bad');const w=why(b.s);if(w)log('→ '+w);joke('bad')
+    failed.set(l.uuid,(failed.get(l.uuid)||0)+1);stats.bad++;log(b.s,l,'bad');const w=why(b.s);if(w)log('→ '+w,null,'');joke('bad')
    }
    else if(b.s&&b.s!==a.s&&!/^Download$|%|\d+\s*(s|m|h)\b/.test(b.s)){log(b.s,l);if(/falsch|fehl|benötigt/i.test(b.s)&&why(b.s))log('→ '+why(b.s))}
    else if(b.k==='pause')log('Pausiert bei '+Math.floor(done(l))+' %',l)
@@ -521,20 +585,29 @@ function details(tree){
  list.push(['Hinzugefügt am',date(least(d,'addedDate'))],['Zielordner',pk.saveTo||'–']);if(r.pkg)list.push(['Dateien',String(d.childCount)]);else list.push(['Link',d.url||'–']);if(d.comment)list.push(['Kommentar',d.comment])
  ask({title:'Details',rows:list,ok:'OK',cancel:''})
 }
+// Der Ordner mit den entpackten Dateien, sonst der Download-Ordner
+const unpacked=p=>past.find(x=>x.to&&x.key===pastKey(p))
+function openTarget(p,one){oeffne('folder',unpacked(p)?.to||p.saveTo||one.path.slice(0,one.path.lastIndexOf('/')))}
+// Bei Archiven ist mit „Datei“ der entpackte Film oder das Lied gemeint
+function openFile(p,file){
+ const e=unpacked(p);if(!e)return oeffne('launch',file)
+ const m=(e.inner||[]).filter(n=>/\.(mkv|mp4|avi|mov|webm|m4v|wmv|mp3|m4a|flac|iso|dmg|pdf|epub)$/i.test(n)&&!/sample/i.test(n));m.length===1?oeffne('launch',e.to+'/'+m[0]):oeffne('folder',e.to)
+}
 function downloadMenu(e){
  const rows=downloads.selected(),items=downloads.items(),[l,p]=downloads.ids(),m=menuParts(downloads,'/downloadsV2'),open=items.some(x=>!x.finished),d=rows[0]?.data,pk=downloads.packages.find(x=>x.uuid===(rows[0]?.pkg?d.uuid:d?.packageUUID))||{},file=items[0]?(items[0].path||pk.saveTo+'/'+items[0].name):''
  const film=/\.(mkv|mp4|avi|mov|webm|m4v|wmv|mp3|m4a|flac)$/i.test(items[0]?.name||'')
  openMenu(e,'Downloads',[m.prio,
   {icon:'pause',label:'Pause',off:!items.some(x=>!x.finished&&x.enabled),fn:hold},{icon:'stop',label:'Stop',off:!items.some(x=>x.running),fn:hold},
   {icon:'resume',label:'Fortsetzen',off:!open,fn:start},{icon:'cancel',label:'Abbrechen',fn:removeDownloads},null,
-  {icon:'open',label:'Datei öffnen',off:items.length!==1||!items[0].finished,fn:()=>send('launch',{path:file})},
-  {icon:'preview',label:'Vorschau',off:items.length!==1||!film||!(items[0].bytesLoaded>0),fn:()=>send('launch',{path:file})},
+  {icon:'open',label:'Datei öffnen',off:!items.length||!items.every(x=>x.finished)||items.length>1&&!unpacked(pk),fn:()=>openFile(pk,file)},
+  {icon:'open',label:'Ordner öffnen',off:!pk.saveTo&&!items[0]?.path,fn:()=>openTarget(pk,items[0])},
+  {icon:'preview',label:'Vorschau',off:items.length!==1||!film||!(items[0].bytesLoaded>0),fn:()=>oeffne('launch',file)},
   {icon:'details',label:'Details …',bold:true,off:!rows.length,fn:()=>details(downloads)},m.comment,null,
   {icon:'clear',label:'Fertige entfernen',off:!downloads.links.some(x=>x.finished),fn:clearDone},null,m.links,m.paste,null,m.web,m.category,null,
   {label:'Mehr',sub:[{label:'Sofort laden',off:!open||!(l.length||p.length),fn:()=>act('Sofort laden',jd('/downloadsV2/forceDownload',l,p))},
    {label:'Von vorn laden',fn:async()=>{if(!await ask({title:'Von vorn laden',text:'Bisher Geladenes wird verworfen.',ok:'Von vorn laden'}))return;for(const v of downloads.videos()){send('youtube',{cmd:'stop',id:v.uuid});Object.assign(v,{state:'wait',loaded:0,base:0,part:0,tries:0,force:true})}videoPump();if(l.length||p.length)act('Zurücksetzen',jd('/downloadsV2/resetLinks',l,p))}},
    {label:'Tags bearbeiten …',off:downloads.videos().length!==1||downloads.videos()[0].state!=='done'||!/^(mp3|m4a|opus)$/.test(downloads.videos()[0].ext||''),fn:()=>tagPick(downloads.videos()[0])},
-   {label:'Jetzt entpacken',off:!(l.length||p.length)||!items.some(x=>x.finished),fn:()=>act('Entpacken',jd('/extraction/startExtractionNow',l,p))},{label:'Im Finder zeigen',off:rows.length!==1,fn:()=>rows[0].pkg?send('folder',{path:pk.saveTo}):send('reveal',{path:file})},null,...m.more]}])
+   {label:'Jetzt entpacken',off:!(l.length||p.length)||!items.some(x=>x.finished),fn:()=>act('Entpacken',jd('/extraction/startExtractionNow',l,p))},{label:'Im Finder zeigen',off:rows.length!==1,fn:()=>rows[0].pkg?oeffne('folder',pk.saveTo):oeffne('reveal',file)},null,...m.more]}])
 }
 function grabMenu(e){
  const items=grabber.items(),rows=grabber.selected(),one=rows.length===1&&(!rows[0].pkg||items.length===1)?items[0]:null,m=menuParts(grabber,'/linkgrabberv2')
@@ -962,10 +1035,10 @@ function sharedPage(p){
  bar.append(sel,find,b('Zielordner öffnen',()=>sharedPick&&sharedOpen(sharedPick)),b('Download-Ordner',()=>send('folder',{path:folder})),b('Aus dem Verlauf nehmen',sharedForget))
  const box=el('div',null,'box list'),t=el('table');t.innerHTML='<thead><tr><th style="width:38%">Name</th><th style="width:10%">Größe</th><th style="width:13%">Datum</th><th>Liegt in</th></tr></thead><tbody id="shared"></tbody>';box.append(t)
  const low=el('div',null,'box');low.id='inside';p.classList.add('shared');p.append(bar,box,low);sharedFill()
- send('check',{paths:past.map(e=>e.to||e.saveTo).join('\n')})
+ fragen.push(null);send('check',{paths:past.map(e=>e.to||e.saveTo).join('\n')})
 }
-function checked(ok){const s=new Set(ok);gone=new Set(past.map(e=>e.to||e.saveTo).filter(x=>!s.has(x)));if(page===5)sharedFill()}
-function sharedOpen(e){send('folder',{path:e.to||e.saveTo})}
+function checked(ok){const f=fragen.shift();if(f)return f(ok);const s=new Set(ok);gone=new Set(past.map(e=>e.to||e.saveTo).filter(x=>!s.has(x)));if(page===5)sharedFill()}
+function sharedOpen(e){oeffne('folder',e.to||e.saveTo)}
 function sharedFill(){
  const t=$('shared');if(!t)return;t.replaceChildren()
  const list=past.filter(e=>(sharedKind==='alle'||(sharedKind==='music'?e.files.some(isMusic):(sharedKind==='to')===!!e.to))&&(!sharedText||(e.name+' '+e.files.join(' ')).toLowerCase().includes(sharedText))).sort((a,b)=>b.at-a.at).slice(0,800)
@@ -1250,6 +1323,6 @@ function scriptFile([name,text]){
  try{const d=JSON.parse(text);for(const x of Array.isArray(d)?d:d.scripts||[d])if(x&&typeof x.script==='string')add.push({...STARTER,...x,id:Date.now()+add.length})}catch{add=[{...STARTER,name:name.replace(/\.\w+$/,''),script:text,id:Date.now()}]}
  if(!add.length)return log(name+' enthält kein Skript.');scripts.push(...add);scriptAt=scripts.length-1;scriptSave(many(add.length,'Skript','Skripte')+' aus '+name+' geladen.')
 }
-log('deMule v0.6.1. Der Esel ist zurück!')
+log('deMule v0.6.2. Der Esel ist zurück!')
 send('load')
 

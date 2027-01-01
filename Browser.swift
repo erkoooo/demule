@@ -25,6 +25,8 @@ import JavaScriptCore
  XMLHttpRequest.prototype.send=function(b){if(this.__cnl&&b){pass(this.__cnl,new URLSearchParams(b));return}return send.apply(this,arguments)}
  })()
  """
+ // Entfernt die Duckier-Werbung auf Filecrypt
+ static let cleaner:String=Bundle.main.url(forResource:"entfernen",withExtension:"js").flatMap{try? String(contentsOf:$0,encoding:.utf8)} ?? ""
  // ---- Werbeblocker
  func loadRules(){
  Task{
@@ -85,7 +87,7 @@ import JavaScriptCore
  private func make(_ cfg:WKWebViewConfiguration?)->WKWebView{
  let c=cfg ?? WKWebViewConfiguration()
  let u=WKUserContentController();c.userContentController=u
- u.addUserScript(WKUserScript(source:Browser.bridge,injectionTime:.atDocumentStart,forMainFrameOnly:false));u.add(self,name:"cnl")
+ u.addUserScript(WKUserScript(source:Browser.bridge,injectionTime:.atDocumentStart,forMainFrameOnly:false));if !Browser.cleaner.isEmpty{u.addUserScript(WKUserScript(source:Browser.cleaner,injectionTime:.atDocumentStart,forMainFrameOnly:false))};u.add(self,name:"cnl")
  if blocker{for r in rules.values{u.add(r)}}
  c.applicationNameForUserAgent="Version/26.0 Safari/605.1.15"
  c.preferences.javaScriptCanOpenWindowsAutomatically=false
@@ -155,6 +157,7 @@ import JavaScriptCore
  private func site(_ u:URL?)->String{(u?.host ?? "").split(separator:".").suffix(2).joined(separator:".").lowercased()}
  func webView(_ w:WKWebView,createWebViewWith cfg:WKWebViewConfiguration,for a:WKNavigationAction,windowFeatures:WKWindowFeatures)->WKWebView?{
  let u=a.request.url
+ if blocker,site(u)=="duckier.com"{return nil}
  if a.navigationType == .linkActivated || (site(u)==site(w.url) && !site(u).isEmpty){
  if tabs.count>=5{if let u{w.load(URLRequest(url:u))};return nil}
  return open(nil,cfg)
@@ -165,6 +168,7 @@ import JavaScriptCore
  func webViewDidClose(_ w:WKWebView){if let t=tabs.first(where:{$0.view===w}){close(t.id)}}
  func webView(_ w:WKWebView,decidePolicyFor a:WKNavigationAction,decisionHandler:@escaping(WKNavigationActionPolicy)->Void){
  let s=a.request.url?.scheme?.lowercased() ?? ""
+ if blocker,site(a.request.url)=="duckier.com",a.sourceFrame.request.url != nil,site(a.sourceFrame.request.url) != "duckier.com",!site(a.sourceFrame.request.url).isEmpty{return decisionHandler(.cancel)}
  if a.shouldPerformDownload{return decisionHandler(.download)}
  decisionHandler(["http","https","about","blob","data"].contains(s) ? .allow:.cancel)
  }

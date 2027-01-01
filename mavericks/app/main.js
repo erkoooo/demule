@@ -101,13 +101,13 @@ const engine=(state,t)=>js('engine',[state,t])
 
 // ---- Browser: Chromium Legacy in eigenen Fenstern. Eine kleine Erweiterung verbindet ihn mit deMule.
 const TOKEN=crypto.randomBytes(24).toString('hex'),CHROMIUM=process.env.DEMULE_CHROMIUM||path.join(RES,'Chromium.app/Contents/MacOS/Chromium')
-const lines={web:[],yt:[]},waiting={web:null,yt:null},seen={web:0,yt:0};let bridgePort=0
+const lines={web:[],yt:[],ui:[]},waiting={web:null,yt:null,ui:null},seen={web:0,yt:0,ui:0};let bridgePort=0
 let orderId=0
 // Aufträge bleiben liegen, bis die Erweiterung sie bestätigt hat
 function order(who,cmd){lines[who].push(Object.assign({id:++orderId},cmd));flush(who)}
 function flush(who){const r=waiting[who];if(!r||!lines[who].length)return;waiting[who]=null;r.end(JSON.stringify(lines[who]))}
 const bridge=http.createServer((q,r)=>{
- const who=q.headers['x-wer']==='yt'?'yt':'web'
+ const who=['yt','ui'].includes(q.headers['x-wer'])?q.headers['x-wer']:'web'
  if(q.headers['x-demule']!==TOKEN||q.headers.host!=='127.0.0.1:'+bridgePort){r.statusCode=403;return r.end()}
  seen[who]=Date.now();r.setHeader('Content-Type','application/json')
  if(q.method==='GET'){const done=Number(q.headers['x-fertig'])||0;lines[who]=lines[who].filter(c=>c.id>done);if(waiting[who])waiting[who].end('[]');waiting[who]=r;q.on('close',()=>{if(waiting[who]===r)waiting[who]=null});setTimeout(()=>{if(waiting[who]===r){waiting[who]=null;r.end('[]')}},20000);return flush(who)}
@@ -115,6 +115,7 @@ const bridge=http.createServer((q,r)=>{
  q.on('end',()=>{r.end('[]');let m;try{m=JSON.parse(Buffer.concat(parts).toString())}catch(e){return}hear(who,m)})
 })
 function hear(who,m){
+ if(who==='ui'){if(Array.isArray(m))for(const d of m)handle(d);return}
  if(who==='yt'){if(m.kekse)youtube.cookies(m.kekse);return}
  if(m.fehler)say('Browser: '+String(m.fehler).slice(0,200))
  else if(m.state){if(browser.process)js('webState',m.state)}
@@ -130,8 +131,11 @@ function extension(who){
 }
 function chromium(profile,who,extra){
  const ext=[extension(who)];if(who==='web'&&prefs.blocker!==false)ext.push(path.join(RES,'uBlock0.chromium'))
+ return launchChromium(profile,['--disable-features=Translate,MediaRouter','--load-extension='+ext.join(','),...extra])
+}
+function launchChromium(profile,extra){
  const env=Object.assign({},process.env);for(const k of Object.keys(env))if(/^(DEMULE|ELECTRON|NODE)_/.test(k))delete env[k]
- return spawn(CHROMIUM,['--user-data-dir='+profile,'--no-first-run','--no-default-browser-check','--lang=de','--disable-features=Translate,MediaRouter','--load-extension='+ext.join(','),...(process.env.DEMULE_CHROMIUM_ARGS||'').split(' ').filter(Boolean),...extra],{stdio:'ignore',env})
+ return spawn(CHROMIUM,['--user-data-dir='+profile,'--no-first-run','--no-default-browser-check','--lang=de',...(process.env.DEMULE_CHROMIUM_ARGS||'').split(' ').filter(Boolean),...extra],{stdio:'ignore',env})
 }
 const WEBDIR=path.join(BASE,'browser/profil'),YTDIR=path.join(BASE,'browser/youtube')
 const browser={
@@ -263,21 +267,39 @@ async function tagWrite(d){
 
 // ---- Fenster
 let win,splash,busy=0,closing=false,clipTimer=0,clipText=''
-function js(fn,value){if(win&&!closing&&!win.isDestroyed())win.webContents.executeJavaScript('typeof '+fn+'==="function"&&void '+fn+'('+JSON.stringify(value===undefined?null:value).replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029')+')').catch(()=>{})}
+function js(fn,value){if(closing)return;if(view.on)return order('ui',{fn,value:value===undefined?null:value});if(win&&!closing&&!win.isDestroyed())win.webContents.executeJavaScript('typeof '+fn+'==="function"&&void '+fn+'('+JSON.stringify(value===undefined?null:value).replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029')+')').catch(()=>{})}
 const say=t=>js('log',t)
+// Fenster mit eingebautem Browser: Chromium Legacy zeigt Oberfläche und Webseiten gemeinsam
+const view={on:false,process:null,alive:false,
+ start(){
+  const from=path.join(RES,'fenster'),to=path.join(BASE,'browser/fenster');mkdirs(to)
+  for(const f of fs.readdirSync(from)){const a=path.join(from,f),b=path.join(to,f);let same=false;try{same=fs.statSync(b).size===fs.statSync(a).size&&fs.readFileSync(a).equals(fs.readFileSync(b))}catch(e){}if(!same)fs.writeFileSync(b,fs.readFileSync(a))}
+  fs.writeFileSync(path.join(to,'config.js'),'const DEMULE='+JSON.stringify({port:bridgePort,token:TOKEN,style:prefs.frame||'xp',bau:app.getVersion()}),{mode:0o600})
+  this.on=true;this.alive=false
+  const p=launchChromium(path.join(BASE,'browser/deMule'),['--disable-features=ChromeAppsDeprecation,Translate,MediaRouter','--silent-launch','--load-and-launch-app='+to]);this.process=p
+  const over=e=>{if(this.process!==p)return;this.process=null;if(closing)return;if(this.alive)finish();else this.fail(e&&e.message||'beendet')}
+  p.on('exit',()=>over());p.on('error',over);this.timer=setTimeout(()=>{if(!this.alive&&!closing)this.fail('keine Antwort')},45000)
+ },
+ ready(){if(this.alive)return;this.alive=true;clearTimeout(this.timer);if(splash)splash.destroy();splash=null;order('ui',{fn:'vorn'})},
+ // Notfall: dann wenigstens die Oberfläche im alten Fenster zeigen
+ fail(why){if(!this.on)return;this.on=false;this.note=why;lines.ui=[];clearTimeout(this.timer);const p=this.process;this.process=null;if(p)p.kill();show()}
+}
 function nearest(p){if((p||'')[0]!=='/')return '';while(p!=='/'&&p!==HOME){if(fs.existsSync(p))return fs.statSync(p).isDirectory()?p:path.dirname(p);p=path.dirname(p)}return ''}
 const STORES=['verlauf','statistik','protokoll','videos'],storeFile=n=>STORES.includes(n)?path.join(BASE,n+'.json'):''
-const open=o=>new Promise(ok=>dialog.showOpenDialog(win,o,f=>ok(f||[])))
+// Dialoge gehören zum Kern; ohne eigenes Fenster müssen sie nach vorn geholt werden
+const owner=()=>{if(win)return [win];app.focus();return []}
+const open=o=>new Promise(ok=>dialog.showOpenDialog(...owner(),o,f=>ok(f||[])))
 const actions={
  load(){
+  if(view.on)view.ready();else if(view.note)setTimeout(()=>say('Der eingebaute Browser startet hier nicht ('+view.note+'). Die Seiten öffnen sich darum in einem eigenen Fenster.'),1500)
   const saved={settings:prefs.settings||'{}'};for(const n of STORES){const t=text(storeFile(n));if(t)saved[n]=t}
-  js('restore',saved);js('blockerState',{lists:1,text:prefs.blocker===false?'Werbeblocker ist aus.':'Werbeblocker ist scharf (uBlock Origin).'});motor.start()
+  js('restore',saved);if(!view.on)js('blockerState',{lists:1,text:prefs.blocker===false?'Werbeblocker ist aus.':'Werbeblocker ist scharf (uBlock Origin).'});motor.start()
  },
  save(d){pref('settings',d.settings||'{}')},
  async jd(d){let a;try{a=JSON.parse(d.params||'[]')}catch(e){return js('jdReply',[d.id,false,'Ungültige Anfrage'])}try{const [ok,t]=await motor.get(d.path||'',a);js('jdReply',[d.id,ok,t])}catch(e){js('jdReply',[d.id,false,e.message])}},
  motor(){motor.restart()},quiet(d){motor.quiet=d.on==='1'},
  store(d){const f=storeFile(d.name);if(f)put(f,d.text||'')},
- web(d){browser.command(d)},youtube(d){youtube.command(d)},
+ web(d){if(view.on){if(d.cmd==='blocker')pref('blocker',d.on!=='0');return}browser.command(d)},behaelter(d){js('container',[String(d.name),String(d.data)])},youtube(d){youtube.command(d)},
  async fetch(d){let t='';try{const u=new URL(d.url);if(['api.deezer.com','itunes.apple.com','musicbrainz.org'].includes(u.hostname))t=(await request(d.url,{timeout:18000})).toString()}catch(e){}js('fetched',[d.id,t])},
  tag:tagWrite,tagread:tagRead,
  async cover(){const [f]=await open({properties:['openFile'],filters:[{name:'Bilder',extensions:['jpg','jpeg','png','webp','gif','bmp','tif','tiff']}]});if(f)js('coverPicked',[f,await picture(f)])},
@@ -288,7 +310,7 @@ const actions={
  },
  check(d){js('checked',(d.paths||'').split('\n').filter(exists))},
  async import(){for(const f of await open({properties:['openFile','multiSelections'],filters:[{name:'Skripte',extensions:['json','js','txt']}]}))js('scriptFile',[path.basename(f),text(f)||''])},
- export(d){dialog.showSaveDialog(win,{defaultPath:d.name||'deMule.txt'},f=>{if(!f)return;try{put(f,d.text||'');say('Gespeichert: '+path.basename(f))}catch(e){say('Speichern hat nicht geklappt: '+e.message)}})},
+ export(d){dialog.showSaveDialog(...owner(),{defaultPath:d.name||'deMule.txt'},f=>{if(!f)return;try{put(f,d.text||'');say('Gespeichert: '+path.basename(f))}catch(e){say('Speichern hat nicht geklappt: '+e.message)}})},
  launch(d){
   if(exists(d.path))return shell.openItem(d.path)
   // Halbe Datei schon ansehen: Verweis mit richtiger Endung, damit das passende Programm aufgeht
@@ -305,15 +327,19 @@ const actions={
  async choose(d){const [f]=await open({properties:['openDirectory','createDirectory'],buttonLabel:'Auswählen'});if(f)js('chosen',[d.tag||'',f])},
  async container(){for(const f of await open({properties:['openFile','multiSelections'],filters:[{name:'Container',extensions:['dlc','ccf','rsdf']}]}))js('container',[path.basename(f),fs.readFileSync(f).toString('base64')])},
  clipboard(d){clearInterval(clipTimer);if(d.on!=='1')return;clipText=clipboard.readText();clipTimer=setInterval(()=>{const t=clipboard.readText();if(t===clipText)return;clipText=t;if(t.length<5e5&&/https?:\/\//.test(t))js('copied',t)},1000)},
- front(){if(win.isMinimized())win.restore();win.show();win.focus();if(app.focus)app.focus()},
- close(){win.close()},min(){win.minimize()},zoom(){win.isMaximized()?win.unmaximize():win.maximize()}
+ front(){if(view.on)return order('ui',{fn:'vorn'});if(win.isMinimized())win.restore();win.show();win.focus();if(app.focus)app.focus()},
+ close(){quit()},min(){win.minimize()},zoom(){win.isMaximized()?win.unmaximize():win.maximize()}
 }
-ipcMain.on('app',(e,d)=>{if(!win||e.sender!==win.webContents||!d||!Object.prototype.hasOwnProperty.call(actions,d.action))return;Promise.resolve().then(()=>actions[d.action](d)).catch(x=>say('Das hat nicht geklappt: '+x.message))})
+function handle(d){if(!d||!Object.prototype.hasOwnProperty.call(actions,d.action))return;Promise.resolve().then(()=>actions[d.action](d)).catch(x=>say('Das hat nicht geklappt: '+x.message))}
+ipcMain.on('app',(e,d)=>{if(win&&e.sender===win.webContents)handle(d)})
 
 async function quit(){
  if(closing)return
- if(busy>0&&!fs.existsSync(path.join(__dirname,'pruefung.js'))&&dialog.showMessageBox(win,{type:'question',message:'deMule beenden?',detail:'Laufende Downloads werden angehalten und gehen beim nächsten Start weiter.',buttons:['Weiterlaufen lassen','Beenden'],defaultId:0,cancelId:0})===0)return
- closing=true;win.hide();youtube.stopAll();for(const p of [browser.process,youtube.login,youtube.quiet])if(p)p.kill()
+ if(busy>0&&!process.env.DEMULE_STILL&&dialog.showMessageBox(...owner(),{type:'question',message:'deMule beenden?',detail:'Laufende Downloads werden angehalten und gehen beim nächsten Start weiter.',buttons:['Weiterlaufen lassen','Beenden'],defaultId:0,cancelId:0})===0)return
+ finish()
+}
+async function finish(){
+ if(closing)return;closing=true;if(win)win.hide();if(splash)splash.destroy();youtube.stopAll();for(const p of [view.process,browser.process,youtube.login,youtube.quiet])if(p)p.kill()
  clearInterval(clipTimer);await motor.stop();app.exit(0)
 }
 function show(){
@@ -322,17 +348,19 @@ function show(){
  win.webContents.on('will-navigate',e=>e.preventDefault());win.webContents.on('new-window',e=>e.preventDefault())
  const probe=path.join(__dirname,'pruefung.js');if(fs.existsSync(probe))require(probe)({win,app})
  win.loadFile(path.join(__dirname,'index.html'),{query:{style:prefs.frame||'xp'}})
- const logo=path.join(RES,'logo.png');if(!fs.existsSync(logo)){win.show();return}
+ win.once('ready-to-show',()=>{if(splash)splash.destroy();splash=null;if(!closing)win.show()})
+}
+function greet(){
+ const logo=path.join(RES,'logo.png');if(!fs.existsSync(logo))return
  const s=require('electron').nativeImage.createFromPath(logo).getSize(),h=Math.round(330*s.height/s.width)
  splash=new BrowserWindow({width:330,height:h,frame:false,transparent:true,hasShadow:false,resizable:false,alwaysOnTop:true,skipTaskbar:true})
  splash.loadURL('data:text/html,'+encodeURIComponent('<style>html,body{margin:0;overflow:hidden;background:transparent}img{width:330px;animation:a .35s}@keyframes a{from{opacity:0}}</style><img src="data:image/png;base64,'+fs.readFileSync(logo).toString('base64')+'">'))
- setTimeout(()=>{if(!closing)win.show();setTimeout(()=>{if(splash)splash.destroy();splash=null;if(!closing)win.focus()},350)},2200)
 }
 if(!app.requestSingleInstanceLock())app.exit(0)
-app.on('second-instance',()=>{if(win)actions.front()});app.on('activate',()=>{if(win&&!closing)win.show()})
+app.on('second-instance',()=>actions.front());app.on('activate',()=>{if(view.alive&&view.on)actions.front();else if(win&&!closing)win.show()})
 app.on('before-quit',e=>{if(!closing){e.preventDefault();quit()}});app.on('window-all-closed',()=>{})
 app.on('ready',()=>{
  powerSaveBlocker.start('prevent-app-suspension')
  Menu.setApplicationMenu(Menu.buildFromTemplate([{label:'deMule',submenu:[{label:'deMule ausblenden',role:'hide'},{type:'separator'},{label:'Beenden',accelerator:'CmdOrCtrl+Q',click:quit}]},{label:'Bearbeiten',submenu:[{label:'Rückgängig',role:'undo'},{type:'separator'},{label:'Ausschneiden',role:'cut'},{label:'Kopieren',role:'copy'},{label:'Einfügen',role:'paste'},{label:'Alles auswählen',accelerator:'CmdOrCtrl+A',click:()=>js('selectEverything',null)}]}]))
- bridge.listen(0,'127.0.0.1',()=>{bridgePort=bridge.address().port;show()})
+ bridge.listen(0,'127.0.0.1',()=>{bridgePort=bridge.address().port;greet();fs.existsSync(path.join(RES,'fenster'))?view.start():show()})
 })
