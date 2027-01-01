@@ -29,4 +29,5 @@ import json
 for f in ('out/liste1.json','out/liste2.json'):
     print(f);[print('  ',q['name'],q['state'],q['size'],q['msg']) for q in json.load(open(f))['queue'] and json.loads(json.dumps(json.load(open(f))['queue']))]
 P
+DLC=$(curl -s -m 25 --data-urlencode content@test/test.dlc http://dcrypt.it/decrypt/paste); echo "DLC-Dienst: ${DLC:0:400}"
 exit $BAD

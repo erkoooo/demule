@@ -70,7 +70,7 @@ function route(u){
  if(/(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com|vimeo\.com|dailymotion\.com|twitch\.tv|tiktok\.com)$/i.test(u.hostname))return 'Video'
  return isHoster(u.hostname)?'Multihoster':'Direkt'
 }
-function setService([id,name]){const j=jobs.get(id);if(j){j.service=name;paint(j)}}
+function setService([id,name]){const j=jobs.get(id);if(j){j.service=name;if(!j.pct||j.size<1048576)j.size=j.total=j.prev=0;paint(j)}}
 function importLinks(list){
  const old=$('links').value.trim(),all=[...new Set([...(old?old.split(/\s+/):[]),...list])]
  if($('dlg').open)$('dlg').close()

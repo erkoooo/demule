@@ -16,6 +16,6 @@ class H(http.server.BaseHTTPRequestHandler):
         try:
             for i in range(a,len(DATA),STEP):self.wfile.write(DATA[i:i+STEP]);time.sleep(.05)
         except OSError:print('abgebrochen',self.path,flush=True)
-class S(socketserver.ThreadingMixIn,http.server.HTTPServer):daemon_threads=True
+class S(socketserver.ThreadingMixIn,http.server.HTTPServer):daemon_threads=True;handle_error=lambda *a:None
 if len(sys.argv)>1:print(hashlib.sha256(DATA).hexdigest())
 else:S(('127.0.0.1',8123),H).serve_forever()

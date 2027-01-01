@@ -288,7 +288,7 @@ final class Controller:NSObject,WKScriptMessageHandler,URLSessionDownloadDelegat
  if let n=(item["filename"] as? String) ?? (item["file_name"] as? String),!n.isEmpty{js("setName",[id,n])}
  guard let target=link(item,excluding:s) else{
  let reason=(item["error"] as? String) ?? (item["message"] as? String) ?? "Kein Downloadlink. Konto und Hoster prüfen."
- return mode+" – "+String(reason.prefix(180))}
+ return mode+" – "+String(reason.replacingOccurrences(of:"<[^>]+>",with:"",options:.regularExpression).prefix(180))}
  if mode=="LinkSnappy",item["cacheDL"] != nil,let hash=item["hash"] as? String {
  var cache=URLRequest(url:URL(string:"https://linksnappy.com/api/CACHEDLSTATUS?id="+form(hash))!)
  cache.allHTTPHeaderFields=r.allHTTPHeaderFields
