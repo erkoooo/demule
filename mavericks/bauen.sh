@@ -42,10 +42,11 @@ python3 -m pip install -q --no-compile --only-binary=:all: --platform any --pyth
 cp "$Y/lib/python3.11/site-packages/certifi/cacert.pem" "$R/"
 find "$Y" -type f \( -name '*.dylib' -o -name '*.so' -o -name Python -o -name python3.11 \) | while read -r f; do
   file "$f" | grep -q Mach-O || continue
-  chmod u+w "$f"; codesign --remove-signature "$f"
+  chmod u+w "$f"
   if lipo -archs "$f" | grep -q arm64; then lipo "$f" -thin x86_64 -output "$f.x" && cat "$f.x" > "$f"; rm "$f.x"; fi
   U=$(python3 -c 'import os,sys;print(os.path.relpath(sys.argv[2],os.path.dirname(sys.argv[1])))' "$f" "$Y")
-  otool -L "$f" | awk '/\/Library\/Frameworks\/Python.framework\/Versions\/3.11\//{print $1}' | sort -u | while read -r d; do install_name_tool -change "$d" "@loader_path/$U/${d##*/Versions/3.11/}" "$f"; done
+  otool -L "$f" | awk '/\/Library\/Frameworks\/Python.framework\/Versions\/3.11\//{print $1}' | sort -u | while read -r d; do install_name_tool -change "$d" "@loader_path/$U/${d##*/Versions/3.11/}" "$f" 2>&1 | grep -v "invalidate the code signature" || true; done
+  codesign --remove-signature "$f" || true
 done
 holen $G/yt-dlp/yt-dlp/releases/latest/download/yt-dlp yt-dlp; cp alt/yt-dlp "$R/"
 # FFmpeg und QuickJS, selbst für 10.9 übersetzt
