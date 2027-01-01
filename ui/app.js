@@ -811,7 +811,17 @@ function optionRow(label,e,doc){const r=el('div',null,'opt'),l=el('span',label);
 let videoId=Date.now()%1e9,videoTimer=0
 function videoLinks(text){const own=[];const rest=text.replace(/https?:\/\/(?:www\.|m\.|music\.)?(?:youtube\.com|youtu\.be|youtube-nocookie\.com)\/[^\s<>"')\]]+/gi,u=>{own.push(u);return ' '});return [own,rest]}
 function videoClean(u){try{const x=new URL(u);if(x.searchParams.get('v')||x.hostname==='youtu.be')for(const k of ['list','index','start_radio','pp','si'])x.searchParams.delete(k);return x.href}catch{return u}}
+// Link zu einem Video, das gerade aus einer Playlist läuft. YouTubes endlose Mixe (RD…) zählen nicht
+function videoListe(u){try{const x=new URL(u),l=x.searchParams.get('list')||'';return (x.searchParams.get('v')||x.hostname==='youtu.be')&&/^(PL|OLAK5uy_|UU|FL|LL|WL)/.test(l)?l:''}catch{return ''}}
+const listenFragen=new Set()
+async function videoAusListe(url,list,run){
+ if(listenFragen.has(list))return;listenFragen.add(list)
+ const all='https://www.youtube.com/playlist?list='+list,album=/^OLAK5uy_/.test(list),d=await fetchJson('https://www.youtube.com/oembed?format=json&url='+encodeURIComponent(all))
+ const a=await ask({title:album?'Album':'Playlist',text:'Dieser Link gehört zu '+(album?'einem Album':'einer Playlist')+(d?.title?': „'+d.title+'“.':'.')+' Was soll der Esel holen?',choices:album?[['all','Ganzes Album'],['one','Nur dieses Lied']]:[['all','Ganze Playlist'],['one','Nur dieses Video']],pick:'all',ok:'Weiter'})
+ listenFragen.delete(list);if(a)videoAdd([a.choice==='all'?all:videoClean(url)],run)
+}
 function videoAdd(urls,run){
+ urls=urls.filter(u=>{const l=videoListe(u);if(l)videoAusListe(u,l,run);return !l})
  for(const url of [...new Set(urls.map(videoClean))]){
   if(videos.some(v=>v.url===url&&v.state!=='done'&&!v.offline)){log('Dieses Video ist schon in der Liste.');continue}
   const v={uuid:'y'+(++videoId),stage:'grab',state:'wait',url,title:'YouTube-Video wird geprüft …',looking:true,addedDate:Date.now(),loaded:0,total:0,run,tries:0,quality:settings.ytMode==='music'?'audio':''}
@@ -858,10 +868,14 @@ async function ytInfo([id,json,err]){
   if(how==='ask'){const a=await ask({title:'Playlist',text:'„'+(d.title||'Playlist')+'“ mit '+many((d.entries||[]).length,'Video','Videos')+'. Wie willst du sie laden?',choices:[['video','Als Videos'],['music','Als Musik'],['both','Beides']],pick:settings.ytMode,ok:'Weiter'});if(!a){videoDrop([v]);return}how=a.choice}
   if(how==='same')how=settings.ytMode
   const at=videos.indexOf(v);if(at<0)return
-  const list=(d.entries||[]).filter(e=>e&&e.id&&!/^\[(Private|Deleted)/.test(e.title||''))
+  const album=/^OLAK5uy_/.test(d.id||''),found=(d.entries||[]).filter(e=>e&&e.id&&!/^\[(Private|Deleted)/.test(e.title||''))
+  // Kanäle liefern statt Videos manchmal weitere Listen, zum Beispiel ihre Alben
+  const flat=l=>l.flatMap(e=>e.entries?flat(e.entries):[e]),list=flat(found).filter(e=>String(e.id).length===11),more=flat(found).filter(e=>String(e.id).length!==11&&/^https?:/.test(e.url||''))
+  const who=[...new Set(list.map(e=>channelName(e.channel||e.uploader)).filter(Boolean))],name=album?(who.length===1?who[0]+' - ':'')+(d.title||'Album').replace(/^(album|single|ep)\s+[-–]\s+/i,''):d.title||'Playlist'
   const sets=how==='both'?['','audio']:[how==='music'?'audio':'']
-  videos.splice(at,1,...sets.flatMap(quality=>list.map((e,n)=>({uuid:'y'+(++videoId),quality:quality||(how!=='both'&&nurTon(e)?'audio':''),nr:n+1,stage:v.run?'dl':'grab',state:'wait',url:'https://www.youtube.com/watch?v='+e.id,title:e.title||e.id,group:(d.title||'Playlist')+(sets.length>1&&quality?' (Musik)':''),duration:e.duration||0,addedDate:Date.now(),loaded:0,total:0,tries:0}))))
-  log('Playlist „'+(d.title||'')+'“ mit '+many(list.length,'Video','Videos')+' gefunden.',null,'ok')
+  videos.splice(at,1,...sets.flatMap(quality=>list.map((e,n)=>({uuid:'y'+(++videoId),quality:quality||(how!=='both'&&nurTon(e)?'audio':''),nr:n+1,stage:v.run?'dl':'grab',state:'wait',url:'https://www.youtube.com/watch?v='+e.id,title:e.title||e.id,...(album&&{album:(d.title||'').replace(/^(album|single|ep)\s+[-–]\s+/i,'')}),group:name+(sets.length>1&&quality?' (Musik)':''),duration:e.duration||0,addedDate:Date.now(),loaded:0,total:0,tries:0}))))
+  if(list.length||!more.length)log((album?'Album „'+name+'“ mit '+many(list.length,'Lied','Liedern'):'Playlist „'+name+'“ mit '+many(list.length,'Video','Videos'))+' gefunden.',null,'ok')
+  if(more.length)videoAdd(more.map(e=>e.url),v.run)
  }else{
   v.title=d.title||v.url;v.duration=d.duration||0;v.live=!!d.is_live;if(nurTon(d))alsTon(v)
   const f=d.formats||[],b=x=>x.filesize||x.filesize_approx||(x.tbr&&v.duration?x.tbr*125*v.duration:0),snd=Math.max(0,...f.filter(x=>x.vcodec==='none'&&x.acodec!=='none').map(b)),pic=f.filter(x=>x.vcodec&&x.vcodec!=='none'&&x.height)
@@ -1009,7 +1023,7 @@ function isOfficial(x){
  return p.some(a=>plainWords(a.replace(/\b(feat|ft)\b.*$/i,'')).join('')===who)
 }
 function tagQueue(v){
- const x=v.info
+ const x=v.info;if(v.album&&!x.album)x.album=v.album
  if(!isOfficial(x)){tagWrite(v,{title:x.title||v.title,cover:x.thumbnail||''},true);return}
  tagChain=tagChain.then(async()=>{
   let c=null
@@ -1022,7 +1036,7 @@ function tagQueue(v){
  })
 }
 function tagText(t){return t.artist+' – '+t.title+(t.album?' ('+t.album+(t.year?', '+t.year:'')+')':'')+(t.genre?', '+t.genre:'')}
-function tagWrite(v,t,keep){v.tag=t;v.status='Tags werden geschrieben …';merge();send('tag',{id:v.uuid,path:v.path,cover:t.cover||'',name:keep?'':(v.nr&&v.group&&settings.ytNumber?String(v.nr).padStart(3,'0')+' - ':'')+safe([t.artist,t.title].filter(Boolean).join(' - ')),title:t.title||'',artist:t.artist||'',album:t.album||'',album_artist:t.albumArtist||t.artist||'',date:t.year||'',genre:t.genre||'',track:t.track?t.track+(t.tracks?'/'+t.tracks:''):''})}
+function tagWrite(v,t,keep){if(v.album&&v.nr&&!t.track)t.track=v.nr;v.tag=t;v.status='Tags werden geschrieben …';merge();send('tag',{id:v.uuid,path:v.path,cover:t.cover||'',name:keep?'':(v.nr&&v.group&&settings.ytNumber?String(v.nr).padStart(3,'0')+' - ':'')+safe([t.artist,t.title].filter(Boolean).join(' - ')),title:t.title||'',artist:t.artist||'',album:t.album||'',album_artist:t.albumArtist||t.artist||'',date:t.year||'',genre:t.genre||'',track:t.track?t.track+(t.tracks?'/'+t.tracks:''):''})}
 function tagDone([id,path,bytes,err]){
  if(id==='editor')return editorSaved(path,err)
  if(id==='batch')return batchDone(path,err)
@@ -1408,6 +1422,6 @@ function scriptFile([name,text]){
  try{const d=JSON.parse(text);for(const x of Array.isArray(d)?d:d.scripts||[d])if(x&&typeof x.script==='string')add.push({...STARTER,...x,id:Date.now()+add.length})}catch{add=[{...STARTER,name:name.replace(/\.\w+$/,''),script:text,id:Date.now()}]}
  if(!add.length)return log(name+' enthält kein Skript.');scripts.push(...add);scriptAt=scripts.length-1;scriptSave(many(add.length,'Skript','Skripte')+' aus '+name+' geladen.')
 }
-log('deMule v0.7.4. Der Esel ist zurück!')
+log('deMule v0.7.5. Der Esel ist zurück!')
 send('load')
 
