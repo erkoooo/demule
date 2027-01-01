@@ -289,9 +289,9 @@ const view={on:false,process:null,alive:false,
   const over=e=>{if(this.process!==p)return;this.process=null;if(closing)return;if(this.alive)finish();else this.fail(e&&e.message||'beendet')}
   p.on('exit',()=>over());p.on('error',over);this.timer=setTimeout(()=>{if(!this.alive&&!closing)this.fail('keine Antwort')},45000)
  },
- ready(){if(this.alive)return;this.alive=true;clearTimeout(this.timer);if(splash)splash.destroy();splash=null;order('ui',{fn:'vorn'})},
+ ready(){if(this.alive)return;this.alive=true;clearTimeout(this.timer);if(splash)splash.destroy();splash=null;if(app.dock)app.dock.hide();order('ui',{fn:'vorn'})},
  // Notfall: dann wenigstens die Oberfläche im alten Fenster zeigen
- fail(why){if(!this.on)return;this.on=false;this.note=why;lines.ui=[];clearTimeout(this.timer);const p=this.process;this.process=null;if(p)p.kill();show()}
+ fail(why){if(!this.on)return;this.on=false;this.note=why;lines.ui=[];clearTimeout(this.timer);const p=this.process;this.process=null;if(p)p.kill();if(app.dock)app.dock.show();show()}
 }
 function nearest(p){if((p||'')[0]!=='/')return '';while(p!=='/'&&p!==HOME){if(fs.existsSync(p))return fs.statSync(p).isDirectory()?p:path.dirname(p);p=path.dirname(p)}return ''}
 const STORES=['verlauf','statistik','protokoll','videos'],storeFile=n=>STORES.includes(n)?path.join(BASE,n+'.json'):''
