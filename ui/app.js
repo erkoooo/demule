@@ -7,7 +7,7 @@ $('titlebar').onmousedown=e=>{if(e.target.tagName==='BUTTON')return;if(e.detail=
 // ---- Leiste und Seiten
 const labels=['Disconnect','Kad','Servers','Transfers','Search','Shared Files','Messages','IRC','Statistics','Options','Tools','Help']
 const tips=['Alle Downloads anhalten oder weiterlaufen lassen','Motor und Verbindung','Konten für Deepbrid, LinkSnappy und alle Hoster','Alle Downloads','Kleiner Browser mit Werbeblocker','Geladene Dateien und entpackte Ordner','Alles, was der Esel zu melden hat','Linksammler: neue Links prüfen und starten','Live-Statistik','Alle Einstellungen','Updates und Werkzeuge','Hilfe']
-const settings={clipboard:false,autostart:false,home:'https://duckduckgo.com/',cols:{},blocker:true,split:0,sort:{},youtube:false,ytStamp:0,ytQuality:'best',ytParallel:3,ytFolder:'',dirMusic:'',dirVideo:'',dirArchive:'',ytMode:'video',ytList:'ask',ytAudio:'mp3',ytTags:true,ytNumber:true,ytSubs:false,ytLang:'de,en',ytCover:true,lastUpdate:0}
+const settings={clipboard:false,autostart:false,home:'https://duckduckgo.com/',cols:{},dirs:[],blocker:true,split:0,sort:{},youtube:false,ytStamp:0,ytQuality:'best',ytParallel:3,ytFolder:'',dirMusic:'',dirVideo:'',dirArchive:'',ytMode:'video',ytList:'ask',ytAudio:'mp3',ytTags:true,ytNumber:true,ytSubs:false,ytLang:'de,en',ytCover:true,lastUpdate:0}
 const stats={since:0,starts:0,total:0,files:0,packs:0,bad:0,unpacked:0,popups:0,peak:0,seconds:0,hours:{},days:{},hosts:{}}
 const videos=[],QUALITY=[['best','Beste Qualität'],['2160','4K (2160p)'],['1440','1440p'],['1080','1080p'],['720','720p'],['480','480p'],['audio','Musik (nur Ton)']]
 let page=3,historyData=[],motor={state:'start',text:'Der Motor startet …',version:''},ready=false,dlState='IDLE',speed=0,folder=''
@@ -564,6 +564,16 @@ function openMenu(e,title,items){
  const m=$('ctx');m.replaceChildren(el('strong',title));menuRows(m,items)
  m.hidden=false;syncWeb();m.style.left=Math.max(4,Math.min(e.clientX,innerWidth-m.offsetWidth-5))+'px';m.style.top=Math.max(4,Math.min(e.clientY,innerHeight-m.offsetHeight-5))+'px'
 }
+// Zielordner: die zuletzt benutzten mit einem Klick, sonst aussuchen
+function dirMenu(base,packs){
+ const tag=base+'|'+packs.map(x=>x.uuid).join(','),now=packs.length?packs[0].saveTo:'',kurz=d=>d.replace(/^\/Users\/[^/]+/,'~').replace(/^\/Volumes\//,'')
+ return [{label:'Ordner auswählen …',bold:true,fn:()=>send('choose',{tag})},...(settings.dirs.length?[null,...settings.dirs.map(d=>({label:kurz(d),on:packs.length>0&&packs.every(x=>x.saveTo===d),fn:()=>chosen([tag,d])}))]:[]),null,{label:'Jetzt: '+(now?kurz(now):'–'),off:true}]
+}
+function dirButton(e){
+ const some=grabber.selected().length,items=some?grabber.items():grabber.links,packs=grabber.packages.filter(x=>typeof x.uuid==='number'&&items.some(y=>y.packageUUID===x.uuid))
+ if(!packs.length)return log('Im Linksammler ist noch nichts, das einen Zielordner braucht.')
+ e.stopPropagation();openMenu(e,some?'Zielordner für die Auswahl':'Zielordner für alle',dirMenu('/linkgrabberv2',packs))
+}
 function menuParts(tree,base){
  const [l,p]=tree.ids(),jdOnly=l.length||p.length,rows=tree.selected(),one=rows.length===1?rows[0]:null,items=tree.items()
  const packs=tree.packages.filter(x=>items.some(y=>y.packageUUID===x.uuid)&&typeof x.uuid==='number'),pids=packs.map(x=>x.uuid),cur=new Set(rows.map(r=>r.data.priority||'DEFAULT'))
@@ -573,7 +583,8 @@ function menuParts(tree,base){
   links:{icon:'links',label:'Links …',fn:async()=>{const t=items.map(x=>x.url).filter(Boolean).join('\n');if(await ask({title:'Links',area:t,ok:'Kopieren',cancel:'Schließen'})){send('copy',{text:t});log('Links kopiert.')}}},
   paste:{icon:'paste',label:'Links einfügen',fn:()=>{addLinks();setTimeout(()=>document.execCommand('paste'),50)}},
   web:{icon:'web',label:'Web-Dienste',off:!one,sub:[{label:'Seite im Browser öffnen',off:!items[0]?.url,fn:()=>webOpen(items[0].url)},{label:'Im Internet nach dem Namen suchen',fn:()=>webOpen(searchUrl(one.data.name.replace(/\.(part\d+\.)?\w{2,4}$/i,'').replace(/[._]/g,' ')))}]},
-  category:{icon:'cat',label:'Kategorie zuweisen',off:!jdOnly,sub:[{label:'In neues Paket …',fn:async()=>{const a=await ask({title:'Neues Paket',input:packs[0]?.name||'',ok:'Verschieben'});if(a?.input.trim())act('Neues Paket',jd(base+'/movetoNewPackage',l,p,a.input.trim(),packs[0]?.saveTo||null))}},{label:'Zielordner ändern …',fn:()=>send('choose',{tag:base+'|'+pids.join(',')})},...(l.length?[null,...tree.packages.filter(x=>typeof x.uuid==='number'&&!pids.includes(x.uuid)).slice(0,12).map(x=>({label:x.name,fn:()=>act('Verschieben',jd(base+'/moveLinks',l,0,x.uuid))}))]:[])]},
+  dir:{icon:'open',label:'Zielordner ändern',off:!pids.length,sub:dirMenu(base,packs)},
+  category:{icon:'cat',label:'Kategorie zuweisen',off:!jdOnly,sub:[{label:'In neues Paket …',fn:async()=>{const a=await ask({title:'Neues Paket',input:packs[0]?.name||'',ok:'Verschieben'});if(a?.input.trim())act('Neues Paket',jd(base+'/movetoNewPackage',l,p,a.input.trim(),packs[0]?.saveTo||null))}},...(l.length?[null,...tree.packages.filter(x=>typeof x.uuid==='number'&&!pids.includes(x.uuid)).slice(0,12).map(x=>({label:x.name,fn:()=>act('Verschieben',jd(base+'/moveLinks',l,0,x.uuid))}))]:[])]},
   more:[{label:'Umbenennen …',off:!one||!jdOnly,fn:async()=>{const a=await ask({title:'Umbenennen',input:one.data.name,ok:'Umbenennen'});if(a?.input.trim())act('Umbenennen',jd(base+(one.pkg?'/renamePackage':'/renameLink'),one.data.uuid,a.input.trim()))}},{label:'Entpack-Passwort …',off:!jdOnly,fn:async()=>{const a=await ask({title:'Entpack-Passwort',text:'Wird in die Passwortliste aufgenommen.',input:'',ok:'Speichern'});if(a?.input){await act('Passwort',jd('/extraction/addArchivePassword',a.input));log('Entpack-Passwort gespeichert.')}}},{label:'Online-Status prüfen',off:!jdOnly,fn:()=>act('Prüfen',jd(base+'/startOnlineStatusCheck',l,p))}]
  }
 }
@@ -602,7 +613,7 @@ function downloadMenu(e){
   {icon:'open',label:'Datei öffnen',off:!items.length||!items.every(x=>x.finished)||items.length>1&&!unpacked(pk),fn:()=>openFile(pk,file)},
   {icon:'open',label:'Ordner öffnen',off:!pk.saveTo&&!items[0]?.path,fn:()=>openTarget(pk,items[0])},
   {icon:'preview',label:'Vorschau',off:items.length!==1||!film||!(items[0].bytesLoaded>0),fn:()=>oeffne('launch',file)},
-  {icon:'details',label:'Details …',bold:true,off:!rows.length,fn:()=>details(downloads)},m.comment,null,
+  {icon:'details',label:'Details …',bold:true,off:!rows.length,fn:()=>details(downloads)},m.comment,null,m.dir,
   {icon:'clear',label:'Fertige entfernen',off:!downloads.links.some(x=>x.finished),fn:clearDone},null,m.links,m.paste,null,m.web,m.category,null,
   {label:'Mehr',sub:[{label:'Sofort laden',off:!open||!(l.length||p.length),fn:()=>act('Sofort laden',jd('/downloadsV2/forceDownload',l,p))},
    {label:'Von vorn laden',fn:async()=>{if(!await ask({title:'Von vorn laden',text:'Bisher Geladenes wird verworfen.',ok:'Von vorn laden'}))return;for(const v of downloads.videos()){send('youtube',{cmd:'stop',id:v.uuid});Object.assign(v,{state:'wait',loaded:0,base:0,part:0,tries:0,force:true})}videoPump();if(l.length||p.length)act('Zurücksetzen',jd('/downloadsV2/resetLinks',l,p))}},
@@ -611,7 +622,7 @@ function downloadMenu(e){
 }
 function grabMenu(e){
  const items=grabber.items(),rows=grabber.selected(),one=rows.length===1&&(!rows[0].pkg||items.length===1)?items[0]:null,m=menuParts(grabber,'/linkgrabberv2')
- openMenu(e,'Linksammler',[{icon:'resume',label:'Download starten',bold:true,fn:()=>confirmLinks(true)},{icon:'pause',label:'Übernehmen, noch nicht starten',fn:()=>confirmLinks(false)},m.prio,{icon:'cancel',label:'Entfernen',fn:removeGrabbed},null,
+ openMenu(e,'Linksammler',[{icon:'resume',label:'Download starten',bold:true,fn:()=>confirmLinks(true)},{icon:'pause',label:'Übernehmen, noch nicht starten',fn:()=>confirmLinks(false)},m.dir,m.prio,{icon:'cancel',label:'Entfernen',fn:removeGrabbed},null,
   {icon:'preview',label:'Qualität wählen …',off:!one?.variants&&!grabber.videos().length,fn:()=>variants(one)},{icon:'details',label:'Details …',off:!rows.length,fn:()=>details(grabber)},m.comment,null,{icon:'clear',label:'Offline entfernen',fn:removeOffline},null,m.links,m.paste,null,m.web,m.category,null,{label:'Mehr',sub:m.more}])
 }
 async function variants(link){
@@ -624,6 +635,7 @@ async function chosen([tag,path]){
  if(['ytFolder','dirMusic','dirVideo','dirArchive'].includes(tag)){settings[tag]=path;saveSettings();log('Ordner gespeichert: '+path);if(page===9)show(9);return}
  if(tag.startsWith('config|')){const [,i,st,k]=tag.split('|');await act('Ordner',jd('/config/set',i,st||null,k,path));log('Ordner gespeichert: '+path);if(page===9)show(9);return}
  if(tag==='standard'){await act('Ordner',jd('/config/set',GENERAL,null,'DefaultDownloadFolder',path));folder=path;$('folder').textContent=path.split('/').slice(-2).join(' / ');log('Neuer Download-Ordner: '+path);if(page===9)show(9);return}
+ settings.dirs=[path,...settings.dirs.filter(d=>d!==path)].slice(0,8);saveSettings()
  const [base,ids]=tag.split('|');await act('Zielordner',jd(base+'/setDownloadDirectory',path,ids.split(',').map(Number)));log('Neuer Zielordner: '+path)
 }
 function selectEverything(){
@@ -1331,6 +1343,6 @@ function scriptFile([name,text]){
  try{const d=JSON.parse(text);for(const x of Array.isArray(d)?d:d.scripts||[d])if(x&&typeof x.script==='string')add.push({...STARTER,...x,id:Date.now()+add.length})}catch{add=[{...STARTER,name:name.replace(/\.\w+$/,''),script:text,id:Date.now()}]}
  if(!add.length)return log(name+' enthält kein Skript.');scripts.push(...add);scriptAt=scripts.length-1;scriptSave(many(add.length,'Skript','Skripte')+' aus '+name+' geladen.')
 }
-log('deMule v0.6.4. Der Esel ist zurück!')
+log('deMule v0.6.5. Der Esel ist zurück!')
 send('load')
 
