@@ -338,6 +338,18 @@ const actions={
   if(d.was==='schlaf')execFile('/usr/bin/pmset',['sleepnow'],e=>{if(e)say('Schlafen legen hat nicht geklappt: '+e.message)})
   if(d.was==='aus')execFile('/usr/bin/osascript',['-e','tell application "System Events" to shut down'],e=>{if(e)say('Ausschalten hat nicht geklappt: '+e.message)})
  },
+ ton(d){if(/^\w+$/.test(d.name||'')&&!process.env.DEMULE_STILL)execFile('/usr/bin/afplay',['-v','0.6','/System/Library/Sounds/'+d.name+'.aiff'],()=>0)},
+ dateien(d){
+  const l=[],geh=(p,r,t)=>{let n=[];try{n=fs.readdirSync(p)}catch(e){return}for(const x of n){if(x[0]==='.'||l.length>3000)continue;let s;try{s=fs.lstatSync(path.join(p,x))}catch(e){continue}if(s.isDirectory()){if(t<4)geh(path.join(p,x),r+nfc(x)+'/',t+1)}else if(s.isFile())l.push([r+nfc(x),s.size])}}
+  geh(d.path||'','',0);js('dateienDa',l)
+ },
+ umziehen(d){
+  js('umgezogen',JSON.parse(d.paare||'[]').map(([a,b])=>{try{if(a[0]!=='/'||b[0]!=='/'||!exists(a))return null;mkdirs(path.dirname(b));let z=b;const e=path.extname(b);for(let n=2;exists(z);n++)z=b.slice(0,b.length-e.length)+' ('+n+')'+e
+   try{fs.renameSync(a,z)}catch(x){if(x.code!=='EXDEV')throw x;fs.copyFileSync(a,z,fs.constants.COPYFILE_EXCL);fs.unlinkSync(a)}return z}catch(x){return null}}))
+ },
+ schau(d){const seit=Number(d.seit)||Date.now(),l=[];for(const o of new Set([path.join(HOME,'Downloads'),d.dir||'']))if(o)try{for(const n of fs.readdirSync(o))if(/\.(dlc|ccf|rsdf)$/i.test(n)&&n[0]!=='.'){const s=fs.statSync(path.join(o,n)),t=Math.max(s.mtimeMs,s.ctimeMs,s.birthtimeMs);if(s.isFile()&&s.size>0&&s.size<5e6&&t>seit)l.push([path.join(o,n),t])}}catch(e){}if(l.length)js('schauGefunden',l)},
+ containerlesen(d){if(/\.(dlc|ccf|rsdf)$/i.test(d.path||'')&&exists(d.path))js('container',[path.basename(d.path),fs.readFileSync(d.path).toString('base64')])},
+ klein(d){if(!win)return;if(d.on==='1'){this.gross=win.getBounds();const a=require('electron').screen.getDisplayMatching(this.gross).workArea;win.setMinimumSize(200,60);win.setBounds({width:270,height:68,x:a.x+a.width-286,y:a.y+a.height-84});win.setAlwaysOnTop(true)}else{win.setAlwaysOnTop(false);if(this.gross)win.setBounds(this.gross);win.setMinimumSize(856,440)}},
  async import(){for(const f of await open({properties:['openFile','multiSelections'],filters:[{name:'Skripte',extensions:['json','js','txt']}]}))js('scriptFile',[path.basename(f),text(f)||''])},
  export(d){dialog.showSaveDialog(...owner(),{defaultPath:d.name||'deMule.txt'},f=>{if(!f)return;try{put(f,d.text||'');say('Gespeichert: '+path.basename(f))}catch(e){say('Speichern hat nicht geklappt: '+e.message)}})},
  launch(d){

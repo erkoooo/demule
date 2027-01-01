@@ -145,3 +145,10 @@ body.colsize,body.colsize *{cursor:col-resize!important}
 .indent.solo{width:14px}
 
 #count{cursor:default}#suche{width:108px;min-width:60px;flex:0 1 108px;height:19px;margin-right:4px;font:11px Tahoma,Arial}#rest{cursor:default;white-space:pre}#rest[hidden],#suche[hidden]{display:none}
+
+footer span#status{flex:1}#laune{flex:0 0 26px;height:16px;position:relative;margin-left:2px;background:var(--donkey) 0 0 no-repeat}
+#laune:after{position:absolute;left:16px;top:0;font:bold 9px Tahoma,Arial;color:#3a5c9c}[data-laune=schlaeft] #laune{opacity:.75}[data-laune=schlaeft] #laune:after{content:'zz'}[data-laune=bockt] #laune:after{content:'!';color:#c00;font-size:13px}
+[data-laune=rennt] #laune{animation:trab .45s steps(2) infinite}[data-laune=rennt] #laune:after{content:'»'}@keyframes trab{50%{background-position:0 -2px}}
+#mini{display:none}body.minimodus>:not(#mini){display:none!important}body.minimodus #mini{display:flex;position:fixed;inset:0;align-items:center;gap:9px;padding:6px 8px;background:#ece9d8;cursor:default}
+#mini>i{flex:0 0 36px;height:50px;background:var(--esel) center/contain no-repeat}#mini>div{flex:1;min-width:0}#mini b{font:bold 13px Tahoma,Arial}#mini small{white-space:pre;font:11px Tahoma,Arial}#mini .balken{height:11px;margin:3px 0;background:#fff;border:1px solid #7f9db9}#mini .balken span{display:block;height:100%;width:0;background:linear-gradient(#8ee68e,#2fc12f 45%,#1ea51e)}
+#mini>button{align-self:flex-start;flex:0 0 18px;min-width:0;max-width:18px;width:18px;height:17px;padding:0;margin:0;font:11px/14px Arial}[data-laune=rennt] #mini>i{animation:huepf .5s steps(2) infinite}@keyframes huepf{50%{transform:translateY(-2px)}}

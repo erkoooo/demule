@@ -7,7 +7,7 @@ $('titlebar').onmousedown=e=>{if(e.target.tagName==='BUTTON')return;if(e.detail=
 // ---- Leiste und Seiten
 const labels=['Disconnect','Kad','Servers','Transfers','Search','Shared Files','Messages','IRC','Statistics','Options','Tools','Help']
 const tips=['Alle Downloads anhalten oder weiterlaufen lassen','Motor und Verbindung','Konten für Deepbrid, LinkSnappy und alle Hoster','Alle Downloads','Kleiner Browser mit Werbeblocker','Geladene Dateien und entpackte Ordner','Alles, was der Esel zu melden hat','Linksammler: neue Links prüfen und starten','Live-Statistik','Alle Einstellungen','Updates und Werkzeuge','Hilfe']
-const settings={clipboard:false,autostart:false,home:'https://duckduckgo.com/',cols:{},dirs:[],blocker:true,split:0,sort:{},youtube:false,ytStamp:0,ytQuality:'best',ytParallel:3,ytFolder:'',dirMusic:'',dirVideo:'',dirArchive:'',ytMode:'video',ytList:'ask',ytAudio:'mp3',ytTags:true,ytNumber:true,ytSubs:false,ytLang:'de,en',ytCover:true,lastUpdate:0,bremse:null,bremsTempo:500,weg:[]}
+const settings={clipboard:false,autostart:false,home:'https://duckduckgo.com/',cols:{},dirs:[],blocker:true,split:0,sort:{},youtube:false,ytStamp:0,ytQuality:'best',ytParallel:3,ytFolder:'',dirMusic:'',dirVideo:'',dirArchive:'',ytMode:'video',ytList:'ask',ytAudio:'mp3',ytTags:true,ytNumber:true,ytSubs:false,ytLang:'de,en',ytCover:true,lastUpdate:0,bremse:null,bremsTempo:500,weg:[],toene:true,nacht:false,nachtVon:1,nachtBis:7,schauDlc:true,archivTage:3,serien:true,dirSerien:''}
 const stats={since:0,starts:0,total:0,files:0,packs:0,bad:0,unpacked:0,popups:0,peak:0,seconds:0,hours:{},days:{},hosts:{}}
 const videos=[],QUALITY=[['best','Beste Qualität'],['2160','4K (2160p)'],['1440','1440p'],['1080','1080p'],['720','720p'],['480','480p'],['audio','Musik (nur Ton)']]
 let page=3,historyData=[],motor={state:'start',text:'Der Motor startet …',version:''},ready=false,dlState='IDLE',speed=0,folder=''
@@ -43,7 +43,7 @@ function show(i){
   button('Nach Updates suchen',()=>checkUpdate(true))
   button('DLC öffnen …',()=>send('container'));button('Motor neu starten',()=>send('motor'))
   const f=el('fieldset'),x=el('select');f.append(el('legend','Nach dem letzten Download'));for(const [v,t] of [['','Nichts tun'],['schlaf','Mac schlafen legen'],['aus','Mac ausschalten']]){const o=el('option',t);o.value=v;x.append(o)};x.value=danach;x.onchange=()=>danachSetzen(x.value)
-  f.append(optionRow('Wenn alles geladen und entpackt ist',x,'Gilt für dieses eine Mal. Vorher zählt der Esel eine Minute herunter, da kannst du noch abbrechen.'));p.append(f)
+  f.append(optionRow('Wenn alles geladen und entpackt ist',x,'Gilt für dieses eine Mal. Vorher zählt der Esel eine Minute herunter, da kannst du noch abbrechen.'));p.append(f);button('Mini-Esel',()=>mini(true)).title='Kleines Fenster mit Tempo und Balken. Doppelklick darauf bringt deMule zurück.'
   text('Archive werden nach dem Download automatisch entpackt. Passwörter und alles Weitere dazu unter Options.')
  }
  if(i===11){for(let n=0;n<labels.length;n++)text(labels[n]+'    —    '+tips[n]);text('Links einfügen, auf Click’n’Load klicken oder DLC-Dateien ins Fenster ziehen. YouTube-Links gehen genauso. Klick auf eine Spalte sortiert, der Balken über Messages lässt sich verschieben. Alles landet im Linksammler (IRC) und startet von dort. Mehrere Einträge mit ⌘-Klick, ⇧-Klick oder ⌘A auswählen, Rechtsklick öffnet das Menü. Start, Pause und Stopp gelten für die Auswahl, ohne Auswahl für alle.')}
@@ -88,6 +88,7 @@ function log(msg,item,kind){
  const e={t:now,k:kind,x:text};book.push(e);if(book.length>4000)book.splice(0,500)
  if(!bookTimer)bookTimer=setTimeout(()=>{bookTimer=0;send('store',{name:'protokoll',text:JSON.stringify(book.slice(-3000))})},4000)
  if(kind==='bad'){const w=why(msg);if(w)eselSagt((item?'„'+item.name+'“: ':'')+msg.replace(/:\s*(getaddrinfo|connect |read |Error|ERR_|HTTP|java\.).*$/i,'.').slice(0,110),w)}
+ if(kind==='bad'){letzterFehler=now;if(now-fehlerTon>20000){fehlerTon=now;ton('Basso')}}
  const open=$('messages');if(open&&bookFits(e)){const low=open.scrollHeight-open.scrollTop-open.clientHeight<40;open.append(bookLine(e));if(low)open.scrollTop=open.scrollHeight}
 }
 const QUIPS={
@@ -98,6 +99,8 @@ const QUIPS={
  idle:['Der Esel kaut Heu und wartet auf Arbeit.','Alles ruhig im Stall.','Der Esel zählt Schafe. Und verzählt sich.','Der Esel hat die Leitung geputzt. Glänzt wieder.'],
  add:['Der Esel schnuppert an den neuen Links.','Neue Ladung im Stall.','Der Esel sortiert die Pakete nach Größe. Oder nach Geruch.']}
 let quip=0
+let letzterFehler=0,fehlerTon=0
+const ton=name=>{if(settings.toene)send('ton',{name})}
 function joke(kind,always){const now=Date.now();if(!always&&now-quip<45000)return;quip=now;const l=QUIPS[kind];log(l[Math.floor(Math.random()*l.length)],null,'fun')}
 // Kurze Erklärung zu Meldungen vom Hoster: was ist los, was passiert jetzt
 const WHY=[
@@ -177,13 +180,14 @@ function engine([state,text]){
  if(ready&&!was)connected()
  if(page===1||page===10)show(page)
 }
+let begruesst=false
 async function connected(){
  try{
   setTimeout(()=>checkUpdate(false),20000);setTimeout(youtubeFresh,45000);if(settings.scripts)setTimeout(scriptsOn,4000)
   motor.version=String(await jd('/jd/getCoreRevision'))
   folder=await jd('/config/get',GENERAL,null,'DefaultDownloadFolder')||'';$('folder').textContent=folder.split('/').slice(-2).join(' / ')
   const list=await accounts();for(const a of list)if(a.errorString)log('Konto '+a.hostname+': '+a.errorString);else log('Konto '+a.hostname+' ist bereit.')
-  restZeigen()
+  restZeigen();if(!begruesst){begruesst=true;setTimeout(tagesSatz,6000)}
   if(!list.length)log('Noch kein Konto. Unter Servers Deepbrid oder LinkSnappy eintragen.')
  }catch(e){log('Verbindung zum Motor: '+e.message)}
  if(page===1||page===2)show(page)
@@ -432,7 +436,7 @@ let polling=false,before=null,beforeGrab=null,ticks=0,busy=-1
 let raw={dl:[],dp:[],gl:[],gp:[]}
 function merge(){
  const y=videoLists(),dl=[...raw.dl,...y.dl],gl=[...raw.gl,...y.gl]
- tell(dl);tellGrab(gl);downloads.set([...raw.dp,...y.dp],dl);grabber.set([...raw.gp,...y.gp],gl);if(ready&&folder&&(settings.dirMusic||settings.dirVideo||settings.dirArchive))sortPackages(grabber.packages);counts();remember()
+ tell(dl);tellGrab(gl);downloads.set([...raw.dp,...y.dp],dl);grabber.set([...raw.gp,...y.gp],gl);if(ready&&folder&&(settings.dirMusic||settings.dirVideo||settings.dirArchive))sortPackages(grabber.packages);counts();remember();retten()
 }
 async function poll(){
  if(!ready){merge();return}
@@ -455,12 +459,12 @@ function tell(list){
    if(b.k==='done'&&a.k!=='done'){ready++;stats.files++;log('Fertig geladen ('+size(l.bytesTotal)+')',l,'ok');if(b.s&&b.s!=='Fertiggestellt'&&!/%/.test(b.s))log(b.s,l)}
    else if(b.k==='run'&&a.k!=='run'){const n=failed.get(l.uuid)||0;log(n?'Neuer Versuch, Nummer '+(n+1):l.bytesLoaded>0?'Lädt weiter ab '+size(l.bytesLoaded):'Startet bei '+l.host,l);joke('start');platzBald()}
    else if(b.k==='error'&&(a.k!=='error'||a.s!==b.s)&&!/\d+\s*(s|m|h|%)\b/.test(b.s)){
-    failed.set(l.uuid,(failed.get(l.uuid)||0)+1);stats.bad++;log(b.s,l,'bad');const w=why(b.s);if(w)log('→ '+w,null,'');joke('bad')
+    failed.set(l.uuid,(failed.get(l.uuid)||0)+1);stats.bad++;ausweichen(l,list);log(b.s,l,'bad');const w=why(b.s);if(w)log('→ '+w,null,'');joke('bad')
    }
    else if(b.s&&b.s!==a.s&&!/^Download$|%|\d+\s*(s|m|h)\b/.test(b.s)){log(b.s,l);if(/falsch|fehl|benötigt/i.test(b.s)&&why(b.s))log('→ '+why(b.s))}
    else if(b.k==='pause')log('Pausiert bei '+Math.floor(done(l))+' %',l)
   }
-  if(ready&&![...now.values()].some(x=>x.k==='run'||x.k==='wait')){const bad=[...now.values()].filter(x=>x.k==='error').length;log('Alles geladen'+(bad?', '+many(bad,'Datei hat','Dateien haben')+' einen Fehler.':'. Der Esel macht Pause.'),null,bad?'bad':'ok');if(settings.bremse)bremseLos()}
+  if(ready&&![...now.values()].some(x=>x.k==='run'||x.k==='wait')){const bad=[...now.values()].filter(x=>x.k==='error').length;log('Alles geladen'+(bad?', '+many(bad,'Datei hat','Dateien haben')+' einen Fehler.':'. Der Esel macht Pause.'),null,bad?'bad':'ok');if(settings.bremse&&!settings.bremse.tag)bremseLos()}
  }
  before=now
 }
@@ -484,7 +488,7 @@ function counts(){
 }
 function tick(){
  live();historyData.push([(speed+videos.reduce((n,v)=>n+(v.state==='run'?v.speed||0:0),0))/1024,downloads.links.filter(l=>l.running).length,downloads.links.filter(l=>l.finished).length]);if(historyData.length>120)historyData.shift();draw();syncWeb()
- poll();if(++ticks%2===0||page===4)questions();if(ticks%600===0)checkUpdate(false);if(ticks%3600===0)youtubeFresh();if(ticks%300===0)restZeigen();danachSehen();if(ticks%5===0)wegAlt();if(ticks%2400===0&&!busy)joke('idle',true);if(ticks%15===0&&page===2&&!$('ask').open&&!/^(INPUT|SELECT)$/.test(document.activeElement?.tagName||''))show(2)
+ poll();if(++ticks%2===0||page===4)questions();if(ticks%600===0)checkUpdate(false);if(ticks%3600===0)youtubeFresh();if(ticks%300===0)restZeigen();danachSehen();laune();if(ticks%5===0){wegAlt();nachtSehen()}if(ticks%10===0)schauen();if(ticks===90||ticks%3600===0)archiveWeg();if(ticks%2400===0&&!busy)joke('idle',true);if(ticks%15===0&&page===2&&!$('ask').open&&!/^(INPUT|SELECT)$/.test(document.activeElement?.tagName||''))show(2)
 }
 setInterval(tick,1000)
 
@@ -494,8 +498,8 @@ function videosBusy(){return videos.some(v=>v.stage==='dl'&&['run','wait'].inclu
 function toggleRun(){
  const laeuft=dlState==='RUNNING'||dlState==='PAUSE'||videosBusy()
  if(laeuft&&!settings.bremse)return bremsen()
- if(!laeuft&&settings.bremse){bremseLos();log('Bremse gelöst. Der Esel rennt wieder mit voller Kraft.',null,'ok')}
- if(laeuft){log('Angehalten. Der nächste Klick auf „Disconnect“ lädt wieder normal.');videoHold(videos.filter(v=>v.stage==='dl'));if(ready)act('Anhalten',jd('/downloadcontroller/stop'))}
+ if(!laeuft&&settings.bremse&&!(settings.bremse.tag&&!settings.bremse.halt)){bremseLos();log('Bremse gelöst. Der Esel rennt wieder mit voller Kraft.',null,'ok')}
+ if(laeuft){if(settings.bremse)settings.bremse.halt=true;log('Angehalten. Der nächste Klick auf „Disconnect“ lädt wieder normal.');videoHold(videos.filter(v=>v.stage==='dl'));if(ready)act('Anhalten',jd('/downloadcontroller/stop'))}
  else if(ready||videos.length)goAll();else log('Der Motor ist noch nicht bereit.')
 }
 async function start(){
@@ -684,7 +688,7 @@ async function variants(link){
  const a=await ask({title:'Qualität',choices:list.map(v=>[v.id,v.name]),pick:list[0].id,ok:'Wählen'});if(a)act('Qualität',jd('/linkgrabberv2/setVariant',link.uuid,a.choice))
 }
 async function chosen([tag,path]){
- if(['ytFolder','dirMusic','dirVideo','dirArchive'].includes(tag)){settings[tag]=path;saveSettings();log('Ordner gespeichert: '+path);if(page===9)show(9);return}
+ if(['ytFolder','dirMusic','dirVideo','dirArchive','dirSerien'].includes(tag)){settings[tag]=path;saveSettings();log('Ordner gespeichert: '+path);if(page===9)show(9);return}
  if(tag.startsWith('config|')){const [,i,st,k]=tag.split('|');await act('Ordner',jd('/config/set',i,st||null,k,path));log('Ordner gespeichert: '+path);if(page===9)show(9);return}
  if(tag==='standard'){await act('Ordner',jd('/config/set',GENERAL,null,'DefaultDownloadFolder',path));folder=path;$('folder').textContent=path.split('/').slice(-2).join(' / ');log('Neuer Download-Ordner: '+path);if(page===9)show(9);return}
  settings.dirs=[path,...settings.dirs.filter(d=>d!==path)].slice(0,8);saveSettings()
@@ -1176,7 +1180,7 @@ function remember(){
    const t0=least({kids:files},'addedDate'),t1=most({kids:files},'finishedDate')||Date.now()
    e={key,name:p.name,size:files.reduce((n,k)=>n+(k.bytesTotal||0),0),files:files.map(k=>k.name),urls:files.map(k=>k.url).filter(Boolean),host:(p.hosts||[]).join(', '),at:t1,saveTo:p.saveTo,path:files.length===1?files[0].path||p.saveTo+'/'+files[0].name:''}
    past.push(e);stats.packs++;pastSave()
-   if(before&&Date.now()-t1<120000){log('Paket „'+p.name+'“ ist komplett: '+many(files.length,'Datei','Dateien')+', '+size(e.size)+(t0<1e14&&t1>t0?', nach '+duration((t1-t0)/1000):'')+'.',null,'ok');if(files.some(k=>ARCHIVE.test(k.name)))wartend.set(key,Date.now());else fertig(e)}
+   if(before&&Date.now()-t1<120000){log('Paket „'+p.name+'“ ist komplett: '+many(files.length,'Datei','Dateien')+', '+size(e.size)+(t0<1e14&&t1>t0?', nach '+duration((t1-t0)/1000):'')+'.',null,'ok');if(files.some(k=>ARCHIVE.test(k.name)))wartend.set(key,Date.now());else einsortieren(e).then(()=>fertig(e))}
   }
   // Archiv geht nicht von selbst auf: dann ist es mit dem Laden fertig
   if(wartend.has(key)&&!e.asked){if(files.some(k=>k.extractionStatus==='RUNNING'))wartend.set(key,Date.now());else if(Date.now()-wartend.get(key)>180000){wartend.delete(key);fertig(e)}}
@@ -1186,7 +1190,7 @@ function remember(){
  }
 }
 async function whereTo(){try{return await jd('/config/get',UNPACK,UNPACKCFG,'CustomExtractionPathEnabled')?await jd('/config/get',UNPACK,UNPACKCFG,'CustomExtractionPath'):''}catch{return ''}}
-function unpackedTo([key,to,inner]){const e=past.find(x=>x.key===key);if(!e)return;e.to=to;e.inner=inner.slice(0,60);stats.unpacked++;pastSave();log('„'+e.name+'“ entpackt nach '+to,null,'ok');if(wartend.delete(key))fertig(e);if(page===5)sharedFill()}
+function unpackedTo([key,to,inner]){const e=past.find(x=>x.key===key);if(!e)return;e.to=to;e.inner=inner.slice(0,60);stats.unpacked++;pastSave();log('„'+e.name+'“ entpackt nach '+to,null,'ok');e.archiv=e.saveTo;if(settings.archivTage>0)e.weg=Date.now()+settings.archivTage*864e5;const neu=wartend.delete(key);einsortieren(e).then(()=>{if(neu)fertig(e);if(page===5)sharedFill()});if(page===5)sharedFill()}
 let sharedKind='alle',sharedText='',sharedPick=null,sharedMany=[],sharedFrom=null,sharedList=[]
 function sharedPage(p){
  editing=null;sharedMany=sharedMany.filter(e=>past.includes(e))
@@ -1398,7 +1402,7 @@ function fertig(e){
   const l=fertigNeu;fertigNeu=[];let n;do n=Math.floor(Math.random()*FERTIG.length);while(n===letzterSatz);letzterSatz=n
   const t=l.length===1?'„'+l[0].name+'“ ist fertig'+(l[0].to?' und ausgepackt.':'.'):many(l.length,'Paket ist','Pakete sind')+' fertig.',x=l[l.length-1]
   log(FERTIG[n],null,'fun');eselSagt(t,FERTIG[n],l.length===1?'Öffnen':'Shared Files',()=>{if(l.length>1)return show(5);x.to?oeffne('folder',x.to):x.path?oeffne('launch',x.path):oeffne('folder',x.saveTo)})
-  if(!document.hasFocus())send('melde',{title:t,text:FERTIG[n]})
+  ton('Glass');if(!document.hasFocus())send('melde',{title:t,text:FERTIG[n]})
  },900)
 }
 
@@ -1439,7 +1443,7 @@ async function platzPruefen(dazu=[]){
 // ---- Bremse auf „Disconnect“: 1. Klick bremst, 2. hält an, 3. lädt normal
 const videoTempo=()=>Math.max(10,Math.round(settings.bremsTempo/(raw.dl.some(l=>l.running)?2:1)/Math.max(1,Math.min(settings.ytParallel,videos.filter(v=>v.stage==='dl'&&['run','wait'].includes(v.state)).length))))
 async function bremsen(neu){
- const alt=settings.bremse?.alt||null;settings.bremse={alt};saveSettings();counts()
+ const alt=settings.bremse?.alt||null;settings.bremse={alt,tag:!!settings.bremse?.tag};saveSettings();counts()
  if(ready)await act('Bremse',(async()=>{
   if(!alt)settings.bremse.alt=[await jd('/config/get',GENERAL,null,'DownloadSpeedLimitEnabled'),await jd('/config/get',GENERAL,null,'DownloadSpeedLimit')];saveSettings()
   await jd('/config/set',GENERAL,null,'DownloadSpeedLimit',Math.round(settings.bremsTempo*1024/(videosBusy()?2:1)));await jd('/config/set',GENERAL,null,'DownloadSpeedLimitEnabled',true)
@@ -1487,9 +1491,101 @@ async function restZeigen(){
 }
 $('rest').onclick=()=>show(2)
 
+// ---- Serien einsortieren: „Dark.S01E03…“ nach Serien/Dark/Staffel 1/Dark S01E03.mkv
+const SERIE=/^(.*?)[\s._\-[(]*s(\d{1,2})[\s._-]*(e\d{1,3}(?:[\s._-]*e\d{1,3})*)(?!\d)/i
+const dateiFragen=[],umzuege=[];function dateienDa(l){dateiFragen.shift()?.(l)}function umgezogen(l){umzuege.shift()?.(l)}
+const dateien=path=>new Promise(r=>{dateiFragen.push(r);send('dateien',{path})}),umziehen=paare=>new Promise(r=>{umzuege.push(r);send('umziehen',{paare:JSON.stringify(paare)})})
+function folge(name){
+ const m=SERIE.exec(String(name));if(!m)return null
+ let t=m[1].replace(/[._]+/g,' ').replace(/[\[\]{}]/g,' ').replace(/\s+/g,' ').replace(/[\s\-]+$/,'').trim();const ohne=t.replace(/\s*\(?\b(19|20)\d\d\)?$/,'').trim();if(ohne)t=ohne
+ return {titel:t,staffel:+m[2],code:'S'+m[2].padStart(2,'0')+m[3].toUpperCase().replace(/[\s._-]/g,'')}
+}
+async function einsortieren(e){
+ if(!settings.serien||!e||/youtube/i.test(e.host||''))return
+ const ganz=/^(.*?)[\s._-]+s(\d{1,2})(?![\de])/i.exec(e.name),paket=folge(e.name)||(ganz&&folge(ganz[1]+'.S'+ganz[2]+'E00')),eigen=e.to&&e.to!==e.saveTo;if(!paket&&![...(e.inner||[]),...e.files].some(folge))return
+ const base=e.to||e.saveTo,da=await dateien(base);if(!da.length)return
+ const nur=eigen?null:new Set(e.to?e.inner:e.files),liste=da.filter(([n])=>!nur||nur.has(n.split('/')[0]))
+ const filme=liste.filter(([n,g])=>FILM.test(n)&&!/(^|[\/._ -])sample([\/._ -]|$)/i.test(n)&&g>0);if(!filme.length)return
+ const wurzel=settings.dirSerien||(settings.dirVideo||folder)+'/Serien',paare=[];let ziel=''
+ const ort=(n,allein)=>{const kurz=n.split('/').pop();let f=folge(kurz)||allein&&paket;if(!f||f===paket&&/E00$/.test(f.code))return null;if(paket?.titel&&paket.staffel===f.staffel)f={...f,titel:paket.titel};if(!f.titel)f={...f,titel:paket?.titel||''};if(!f.titel)return null;return {f,ordner:wurzel+'/'+safe(f.titel)+'/Staffel '+f.staffel}}
+ for(const [n] of filme){
+  const o=ort(n,filme.length===1);if(!o)continue;ziel=o.ordner;const stamm=safe(o.f.titel)+' '+o.f.code;paare.push([base+'/'+n,o.ordner+'/'+stamm+n.match(/\.\w+$/)[0]])
+  for(const [u] of liste.filter(([u])=>/\.(srt|sub|idx|ass)$/i.test(u))){const x=ort(u,filme.length===1);if(x?.f.code===o.f.code&&!paare.some(p=>p[0]===base+'/'+u)){const art=u.match(/[._ -](forced|ger|deu|german|de|eng|english|en|tur|tr)\.\w+$/i);paare.push([base+'/'+u,o.ordner+'/'+stamm+(art?'.'+art[1].toLowerCase():'')+u.match(/\.\w+$/)[0]])}}
+ }
+ const neu=paare.filter(([a,b])=>a!==b);if(!neu.length)return
+ const wo=await umziehen(neu),gut=neu.map((p,i)=>[p[0],wo[i]]).filter(p=>p[1]);if(!gut.length)return log('„'+e.name+'“ liess sich nicht einsortieren und bleibt, wo es ist.')
+ const alt={to:e.to,inner:e.inner,path:e.path,files:e.files,saveTo:e.saveTo},kurz=gut.map(p=>p[1].split('/').pop());ziel=gut[gut.length-1][1].replace(/\/[^\/]+$/,'')
+ if(e.to){e.to=ziel;e.inner=kurz}else{e.saveTo=ziel;e.files=e.files.map(f=>{const g=gut.find(p=>p[0]===base+'/'+f);return g?g[1].split('/').pop():f});e.path=gut.length===1?gut[0][1]:''}
+ pastSave();log('Serie einsortiert: '+kurz[0]+(kurz.length>1?' und '+many(kurz.length-1,'weitere Datei','weitere Dateien'):'')+' liegt in '+ziel.split('/').slice(-3).join(' / '),null,'ok')
+ merke('Serie einsortieren',async()=>{await umziehen(gut.map(([a,b])=>[b,a]));Object.assign(e,alt);pastSave();if(page===5)sharedFill()})
+}
+
+// ---- Archive erst nach ein paar Tagen in den Papierkorb
+async function archiveWeg(){
+ for(const e of past.filter(e=>e.weg&&e.weg<Date.now()&&e.to)){
+  const pfade=e.files.filter(f=>ARCHIVE.test(f)).map(f=>(e.archiv||e.saveTo)+'/'+f),da=new Set(await gibtEs([e.to,...pfade]))
+  if(!da.has(e.to)||settings.archivTage<1)continue
+  e.weg=0;const weg=pfade.filter(f=>da.has(f));for(const f of weg)send('trash',{path:f});if(weg.length)log('Ausgepacktes Archiv „'+e.name+'“ weggeräumt: '+many(weg.length,'Datei','Dateien')+' im Papierkorb. Der Inhalt bleibt.')
+ }
+ pastSave()
+}
+
+// ---- Kaputtes Archiv: nur den defekten Teil neu holen, einmal
+const gerettet=new Set()
+function retten(){
+ const krank=raw.dl.filter(l=>l.finished&&/CRC/.test(l.extractionStatus||'')&&!gerettet.has(l.uuid));if(!krank.length||!ready)return
+ for(const id of new Set(krank.map(l=>l.packageUUID))){
+  const teile=raw.dl.filter(l=>l.packageUUID===id&&ARCHIVE.test(l.name)),k=krank.filter(l=>l.packageUUID===id);k.forEach(l=>gerettet.add(l.uuid));if(teile.length>1&&k.length>=teile.length)continue
+  const ids=k.map(l=>l.uuid),t='„'+k[0].name+'“ ist unterwegs kaputtgegangen.',x=teile.length>1?'Der Esel holt nur '+(k.length>1?'die '+k.length+' defekten Teile':'diesen Teil')+' neu, der Rest bleibt. Danach packt er nochmal aus.':'Der Esel holt die Datei nochmal und packt dann neu aus.'
+  log(t+' '+x);eselSagt(t,x);act('Retten',(async()=>{await jd('/downloadsV2/resetLinks',ids,[]);await jd('/downloadsV2/setEnabled',true,ids,[]);if(dlState!=='RUNNING')await jd('/downloadsV2/forceDownload',ids,[])})())
+ }
+}
+// Gleiche Datei bei einem anderen Hoster: der Esel nimmt den nächsten Link
+function ausweichen(l,list){
+ const n=list.find(x=>x!==l&&x.packageUUID===l.packageUUID&&x.name===l.name&&x.host!==l.host&&!x.finished&&['wait','pause'].includes(kind(x)));if(!n||typeof n.uuid!=='number')return
+ log('Bei '+l.host+' klappt es nicht. Der Esel versucht dieselbe Datei bei '+n.host+'.',n);act('Ausweichen',(async()=>{if(!n.enabled)await jd('/downloadsV2/setEnabled',true,[n.uuid],[]);await jd('/downloadsV2/setPriority','HIGHER',[n.uuid],[])})())
+}
+
+// ---- Nachts volle Kraft, tagsüber gebremst
+let nachtStand=null
+const istNacht=()=>{const d=new Date(),h=d.getHours(),a=+settings.nachtVon,b=+settings.nachtBis;return a===b||(a<b?h>=a&&h<b:h>=a||h<b)}
+async function nachtSehen(neu){
+ if(!settings.nacht||!ready){if(nachtStand!==null||settings.bremse?.tag&&ready&&!settings.nacht){nachtStand=null;if(settings.bremse?.tag)await bremseLos()}return}
+ const jetzt=istNacht()?'nacht':'tag';if(jetzt===nachtStand&&!neu)return;nachtStand=jetzt
+ if(jetzt==='tag'){if(settings.bremse)return;settings.bremse={alt:null,tag:true};await bremsen(true);log('Es ist Tag: Der Esel lädt mit höchstens '+settings.bremsTempo+' KB/s. Ab '+settings.nachtVon+' Uhr gibt er Vollgas.')}
+ else if(settings.bremse?.tag){await bremseLos();log('Es ist Nacht. Der Esel galoppiert mit voller Kraft.',null,'ok')}
+}
+
+// ---- DLC-Dateien, die im Download-Ordner landen, von selbst übernehmen
+let schauSeit=Date.now();const schonGeholt=new Set()
+function schauen(){if(ready&&settings.schauDlc)send('schau',{dir:folder,seit:String(schauSeit)})}
+function schauGefunden(l){for(const [p] of l)if(!schonGeholt.has(p)){schonGeholt.add(p);log('Der Esel hat „'+p.split('/').pop()+'“ im Download-Ordner gefunden.');send('containerlesen',{path:p})}}
+
+// ---- Laune vom Esel und Mini-Esel
+let launeJetzt=''
+function laune(){
+ const tempo=speed+videos.reduce((n,v)=>n+(v.state==='run'?v.speed||0:0),0),x=Date.now()-letzterFehler<45000?'bockt':tempo>1024?'rennt':'schlaeft'
+ if(x!==launeJetzt){launeJetzt=x;document.body.dataset.laune=x;$('laune').title={bockt:'Der Esel bockt. Was los ist, steht unter Messages.',rennt:'Der Esel rennt.',schlaeft:'Der Esel schläft.'}[x]}
+ if(!document.body.classList.contains('minimodus'))return
+ const l=downloads.links.filter(k=>k.enabled&&!k.finished),a=l.reduce((n,k)=>n+(k.bytesTotal>0?k.bytesTotal:0),0),b=l.reduce((n,k)=>n+(k.bytesLoaded||0),0),pct=a?100*b/a:0
+ $('minitempo').textContent=tempo>1024?rate(tempo):x==='bockt'?'bockt':'schläft';$('minibalken').style.width=pct+'%';$('minirest').textContent=l.length?many(l.length,'Datei','Dateien')+'  ·  '+pct.toFixed(0)+' %'+(tempo>1024&&a>b?'  ·  '+duration((a-b)/tempo):''):'Nichts zu tun'
+}
+function mini(an){document.body.classList.toggle('minimodus',an);if(an&&page===4)show(3);send('klein',{on:an?'1':'0'});laune()}
+$('mini').onmousedown=e=>{if(e.target.tagName!=='BUTTON'&&e.detail<2)send('drag')}
+$('mini').ondblclick=()=>mini(false)
+
+// ---- Ein Satz zum Start und der Dienstgrad
+const RAENGE=[[0,'Fohlen'],[1,'Packesel'],[25,'Lastenesel'],[100,'Bergesel'],[250,'Oberesel'],[1000,'Eselkönig'],[5000,'Alter Esel']]
+const rang=b=>RAENGE.filter(r=>b/1073741824>=r[0]).pop()[1]
+function tagesSatz(){
+ const g=new Date();g.setDate(g.getDate()-1);const n=stats.days[dayKey(g)]||0,w=downloads.packages.filter(p=>p.kids?.some(k=>!k.finished)).length
+ const a=n>0?'Gestern hat der Esel '+size(n)+' geschleppt':'Gestern hatte der Esel frei',b=w?', '+(w===1?'ein Paket wartet':w+' Pakete warten')+' noch.':', heute wartet nichts.'
+ log(a+b,null,'fun')
+}
+
 // ---- Statistik
 const two=n=>String(n).padStart(2,'0'),dayKey=d=>d.getFullYear()+'-'+two(d.getMonth()+1)+'-'+two(d.getDate()),hourKey=d=>dayKey(d)+'T'+two(d.getHours())
-function count(host,n){if(!(n>0))return;const d=new Date(),h=hourKey(d),k=dayKey(d);stats.total+=n;stats.hours[h]=(stats.hours[h]||0)+n;stats.days[k]=(stats.days[k]||0)+n;stats.hosts[host||'?']=(stats.hosts[host||'?']||0)+n}
+function count(host,n){if(!(n>0))return;const d=new Date(),h=hourKey(d),k=dayKey(d),vorher=rang(stats.total);stats.total+=n;if(rang(stats.total)!==vorher){const t='Befördert: Der Esel ist jetzt '+rang(stats.total)+'.',x=size(stats.total)+' getragen, ohne zu murren. Fast ohne.';log(t+' '+x,null,'fun');eselSagt(t,x)};stats.hours[h]=(stats.hours[h]||0)+n;stats.days[k]=(stats.days[k]||0)+n;stats.hosts[host||'?']=(stats.hosts[host||'?']||0)+n}
 function live(){
  stats.seconds++;const v=speed+videos.reduce((n,x)=>n+(x.state==='run'?x.speed||0:0),0);if(v>stats.peak)stats.peak=v
  if(stats.seconds%30)return
@@ -1508,7 +1604,7 @@ function statsPage(p){
 }
 function muleFacts(){
  const days=Object.entries(stats.days).sort((a,b)=>b[1]-a[1])[0],top=Object.entries(stats.hosts).sort((a,b)=>b[1]-a[1])[0],gb=stats.total/1073741824
- return [['Im Dienst seit',new Date(stats.since||Date.now()).toLocaleDateString('de-CH',{dateStyle:'long'})],['Aus dem Stall geholt',many(stats.starts,'Mal','Mal')],['Insgesamt getragen',size(stats.total)],['Abgelieferte Dateien',String(stats.files)],['Ganze Pakete',String(stats.packs)],['Davon ausgepackt',String(stats.unpacked)],['Gestolpert',many(stats.bad,'Mal','Mal')],['Verscheuchte Popups',String(stats.popups)],['Schnellster Galopp',rate(stats.peak)],['Bester Tag',days?new Date(days[0]+'T12:00').toLocaleDateString('de-CH')+' mit '+size(days[1]):'–'],['Lieblingsfutter',top?top[0]+' ('+size(top[1])+')':'–'],['Auf Disketten wären das',Math.ceil(stats.total/1474560).toLocaleString('de-CH')+' Stück'],['Mit 56k-Modem bräuchte das',duration(stats.total/5600).replace(/^(\d{3,}) h.*/,(m,h)=>Math.round(h/24)+' Tage')],['Dienstgrad',gb<1?'Fohlen':gb<25?'Packesel':gb<250?'Lastenesel':gb<1000?'Oberesel':'Eselkönig'],['Gefressene Karotten',String(Math.floor(gb*3))]]
+ return [['Im Dienst seit',new Date(stats.since||Date.now()).toLocaleDateString('de-CH',{dateStyle:'long'})],['Aus dem Stall geholt',many(stats.starts,'Mal','Mal')],['Insgesamt getragen',size(stats.total)],['Abgelieferte Dateien',String(stats.files)],['Ganze Pakete',String(stats.packs)],['Davon ausgepackt',String(stats.unpacked)],['Gestolpert',many(stats.bad,'Mal','Mal')],['Verscheuchte Popups',String(stats.popups)],['Schnellster Galopp',rate(stats.peak)],['Bester Tag',days?new Date(days[0]+'T12:00').toLocaleDateString('de-CH')+' mit '+size(days[1]):'–'],['Lieblingsfutter',top?top[0]+' ('+size(top[1])+')':'–'],['Auf Disketten wären das',Math.ceil(stats.total/1474560).toLocaleString('de-CH')+' Stück'],['Mit 56k-Modem bräuchte das',duration(stats.total/5600).replace(/^(\d{3,}) h.*/,(m,h)=>Math.round(h/24)+' Tage')],['Dienstgrad',rang(stats.total)+(RAENGE.find(r=>r[0]>gb)?' (nächster: '+RAENGE.find(r=>r[0]>gb)[1]+' ab '+RAENGE.find(r=>r[0]>gb)[0]+' GB)':'')],['Gefressene Karotten',String(Math.floor(gb*3))]]
 }
 function draw(){
  if(page!==8||!$('numbers'))return
@@ -1570,8 +1666,8 @@ function optionsPage(p){
  const pickDir=(f,t,path,tag)=>{const w=el('div',null,'pick'),b=el('button',path||'Wie Download-Ordner');b.title=path||'Klicken zum Auswählen';b.onclick=()=>send('choose',{tag});w.append(b);if(settings[tag]){const x=el('button','Zurücksetzen');x.onclick=()=>{settings[tag]='';saveSettings();show(9)};w.append(x)}f.append(optionRow(t,w))}
  const pick=(f,t,key,list,fn)=>{const x=el('select');for(const [v,l] of list){const o=el('option',l);o.value=v;x.append(o)};x.value=String(settings[key]);x.onchange=()=>{settings[key]=typeof settings[key]==='number'?+x.value:x.value;saveSettings();fn?.()};f.append(optionRow(t,x))}
  if(cat==='Allgemein'){
-  const f=box('Allgemein');pickDir(f,'Download-Ordner',folder,'standard');tick(f,'Kopierte Links automatisch erkennen','clipboard',on=>{send('clipboard',{on:on?'1':'0'});log(on?'Kopierte Links werden ab jetzt erkannt.':'Kopierte Links werden nicht mehr beachtet.')});tick(f,'Neue Links sofort laden','autostart')
-  const k=box('Ordner nach Art');for(const [key,t] of KINDS)pickDir(k,t,settings[key],key);k.append(el('p','Gilt für alles Neue, auch für YouTube-Musik. Gemischte Pakete bleiben im Download-Ordner. Wohin entpackt wird, steht unter Entpacken.'))
+  const f=box('Allgemein');pickDir(f,'Download-Ordner',folder,'standard');tick(f,'Kopierte Links automatisch erkennen','clipboard',on=>{send('clipboard',{on:on?'1':'0'});log(on?'Kopierte Links werden ab jetzt erkannt.':'Kopierte Links werden nicht mehr beachtet.')});tick(f,'Neue Links sofort laden','autostart');tick(f,'DLC-Dateien im Download-Ordner von selbst übernehmen','schauDlc');tick(f,'Töne, wenn etwas fertig ist oder schiefgeht','toene')
+  const k=box('Ordner nach Art');for(const [key,t] of KINDS)pickDir(k,t,settings[key],key);pickDir(k,'Serien',settings.dirSerien,'dirSerien');tick(k,'Serien automatisch einsortieren','serien',null,'„Dark.S01E03…“ kommt nach Serien / Dark / Staffel 1. Filme bleiben, wo sie sind. ⌘Z macht es rückgängig.');k.append(el('p','Gilt für alles Neue, auch für YouTube-Musik. Gemischte Pakete bleiben im Download-Ordner. Wohin entpackt wird, steht unter Entpacken.'))
   const u=box('Updates'),t=el('p',updateText());t.id='updtext';const b=el('button','Jetzt nachsehen');b.onclick=()=>checkUpdate(true);u.append(t,el('p','Updates kommen von selbst und leise, nie während eines Downloads.'),b)
  }
  if(cat==='YouTube'){const f=box('Was geholt wird');pick(f,'Einzelne Videos laden als','ytMode',[['video','Video'],['music','Musik'],['both','Beides']]);pick(f,'Playlists laden als','ytList',[['ask','Jedes Mal fragen'],['same','Wie einzelne Videos'],['video','Videos'],['music','Musik'],['both','Beides']]);pick(f,'Standard-Qualität','ytQuality',QUALITY.filter(q=>q[0]!=='audio'),()=>{for(const v of videos)if(v.stage==='grab'&&!v.quality)videoMeasure(v);merge()});pick(f,'Musikformat','ytAudio',[['mp3','MP3 (läuft überall)'],['m4a','M4A (beste Wahl für Apple)'],['opus','Opus (Original von YouTube)']]);tick(f,'Playlists durchnummerieren','ytNumber');tick(f,'Offizielle Musik: echte Tags und Cover suchen','ytTags',null,'Nur wenn der Kanal der Interpret selbst ist (auch „Interpret – Thema“) und der Titel sauber ist. Interpret, Titel, Album, Nummer, Jahr, Richtung und Cover von Deezer, Apple Music und MusicBrainz. Alle anderen Videos behalten ihren Namen.');tick(f,'Videos: Titel, Kanal und Vorschaubild in die Datei schreiben','ytCover');tick(f,'Untertitel mitnehmen','ytSubs');const lang=el('input');lang.value=settings.ytLang;lang.onchange=()=>{settings.ytLang=lang.value.replace(/\s/g,'')||'de,en';saveSettings()};f.append(optionRow('Sprachen der Untertitel',lang,'Kürzel mit Komma, zum Beispiel: de,tr,en'));const g=box('Laden');pick(g,'Gleichzeitige Videos','ytParallel',[1,2,3,4,5,6].map(n=>[n,n]),videoPump);pickDir(g,'Ordner für Videos',settings.ytFolder||settings.dirVideo||(folder?folder+'/YouTube':''),'ytFolder');g.append(optionRow('Ordner für Musik',el('span',settings.dirMusic||'Wie bei den Videos'),'Ändern unter Allgemein → Ordner nach Art'));const a=el('button',settings.youtube?'Angemeldet – Konto ansehen':'Anmelden …');a.onclick=()=>show(2);g.append(optionRow('YouTube-Konto',a))}
@@ -1579,7 +1675,10 @@ function optionsPage(p){
   const f=box('Browser'),h=el('input');h.value=settings.home;h.onchange=()=>{const u=webAddress(h.value);if(u){settings.home=h.value=u;saveSettings();log('Startseite gespeichert.')}};f.append(optionRow('Startseite',h));tick(f,'Werbeblocker','blocker',on=>send('web',{cmd:'blocker',on:on?'1':'0'}),blockerText)
  }
  if(quick[cat])quickBox(box(cat),quick[cat])
- if(cat==='Downloads'){const f=box('Bremse'),n=el('input');n.type='number';n.min=10;n.value=settings.bremsTempo;n.style.width='110px';n.onchange=async()=>{settings.bremsTempo=Math.max(10,Math.round(+n.value)||500);n.value=settings.bremsTempo;saveSettings();log('Bremse: höchstens '+settings.bremsTempo+' KB/s.');if(settings.bremse)await bremsen(true)};f.append(optionRow('Gebremst höchstens (KB/s)',n,'Klick auf „Disconnect“: 1. Klick bremst, 2. Klick hält an, 3. Klick lädt wieder normal.'))}
+ if(cat==='Downloads'){const f=box('Bremse'),n=el('input');n.type='number';n.min=10;n.value=settings.bremsTempo;n.style.width='110px';n.onchange=async()=>{settings.bremsTempo=Math.max(10,Math.round(+n.value)||500);n.value=settings.bremsTempo;saveSettings();log('Bremse: höchstens '+settings.bremsTempo+' KB/s.');if(settings.bremse)await bremsen(true)};f.append(optionRow('Gebremst höchstens (KB/s)',n,'Klick auf „Disconnect“: 1. Klick bremst, 2. Klick hält an, 3. Klick lädt wieder normal.'))
+  const k=box('Nachts laden'),uhr=key=>{const x=el('select');for(let h=0;h<24;h++){const o=el('option',h+' Uhr');o.value=h;x.append(o)};x.value=settings[key];x.onchange=()=>{settings[key]=+x.value;saveSettings();nachtSehen()};return x}
+  tick(k,'Nachts volle Kraft, tagsüber gebremst','nacht',()=>nachtSehen(),'Tagsüber gilt das Tempo der Bremse.');k.append(optionRow('Volle Kraft ab',uhr('nachtVon')),optionRow('Gebremst ab',uhr('nachtBis')))}
+ if(cat==='Entpacken'){const f=box('Aufräumen'),n=el('input');n.type='number';n.min=0;n.max=90;n.value=settings.archivTage;n.style.width='110px';n.onchange=()=>{settings.archivTage=Math.max(0,Math.min(90,Math.round(+n.value)||0));n.value=settings.archivTage;saveSettings();log(settings.archivTage?'Archive kommen '+many(settings.archivTage,'Tag','Tage')+' nach dem Entpacken in den Papierkorb.':'Archive bleiben liegen.')};f.append(optionRow('Archive in den Papierkorb nach (Tage)',n,'0 heißt nie. Nur was fehlerfrei ausgepackt ist, und nur was ab jetzt dazukommt.'))}
  if(cat==='Aussehen')stylePicker(body)
  if(cat==='Skripte')scriptsPage(body)
  if(cat==='Profi'){
@@ -1646,6 +1745,6 @@ function scriptFile([name,text]){
  try{const d=JSON.parse(text);for(const x of Array.isArray(d)?d:d.scripts||[d])if(x&&typeof x.script==='string')add.push({...STARTER,...x,id:Date.now()+add.length})}catch{add=[{...STARTER,name:name.replace(/\.\w+$/,''),script:text,id:Date.now()}]}
  if(!add.length)return log(name+' enthält kein Skript.');scripts.push(...add);scriptAt=scripts.length-1;scriptSave(many(add.length,'Skript','Skripte')+' aus '+name+' geladen.')
 }
-log('deMule v0.8.0. Der Esel ist zurück!')
+log('deMule v0.9.0. Der Esel ist zurück!')
 send('load')
 

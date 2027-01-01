@@ -125,6 +125,14 @@ enum FrameStyle:String, CaseIterable {case xp, vista, platinum, aqua}
  }
 }
 
+struct UnsafeSendable:@unchecked Sendable{let wert:[Any];init(_ w:[Any]){wert=w}}
+// Verschiebt, ohne je etwas zu überschreiben; gibt den endgültigen Ort zurück
+func umziehen(_ a:String,_ b:String)->String?{
+ let f=FileManager();guard a.hasPrefix("/"),b.hasPrefix("/"),f.fileExists(atPath:a) else{return nil}
+ let z=URL(fileURLWithPath:b),e=z.pathExtension,s=z.deletingPathExtension().path;var ziel=b,n=2
+ while f.fileExists(atPath:ziel){ziel=s+" (\(n))"+(e.isEmpty ? "":"."+e);n+=1}
+ do{try f.createDirectory(at:z.deletingLastPathComponent(),withIntermediateDirectories:true);try f.moveItem(atPath:a,toPath:ziel);return ziel}catch{return nil}
+}
 final class Controller:NSObject,WKScriptMessageHandler,NSApplicationDelegate,WKNavigationDelegate,UNUserNotificationCenterDelegate {
  var win:NSWindow!,view:WKWebView!
  var busy=0,closing=false,activity:NSObjectProtocol?,clipboard:Timer?,clipCount=0
@@ -189,6 +197,15 @@ final class Controller:NSObject,WKScriptMessageHandler,NSApplicationDelegate,WKN
  @objc func undoAnything(_ sender:Any?){
  if let r=win.firstResponder as? NSView,browser.tabs.contains(where:{r.isDescendant(of:$0.view)}){NSApp.sendAction(Selector(("undo:")),to:nil,from:sender)}
  else{view.evaluateJavaScript("rueckgaengig()")}
+ }
+ var gross:NSRect?
+ func dateien(_ path:String)->[[Any]]{
+ var l=[[Any]]();func geh(_ u:URL,_ r:String,_ t:Int){
+ for x in (try? fm.contentsOfDirectory(at:u,includingPropertiesForKeys:[.isDirectoryKey,.isRegularFileKey,.fileSizeKey],options:.skipsHiddenFiles)) ?? [] where l.count<3000{
+ let v=try? x.resourceValues(forKeys:[.isDirectoryKey,.isRegularFileKey,.fileSizeKey]),n=x.lastPathComponent.precomposedStringWithCanonicalMapping
+ if v?.isDirectory==true{if t<4{geh(x,r+n+"/",t+1)}}else if v?.isRegularFile==true{l.append([r+n,v?.fileSize ?? 0])}
+ }}
+ if path.hasPrefix("/"){geh(URL(fileURLWithPath:path),"",0)};return l
  }
  // Freier Platz auf der Platte, auf der ein Ordner liegt (oder liegen wird)
  func platz(_ path:String)->Any{
@@ -287,6 +304,26 @@ final class Controller:NSObject,WKScriptMessageHandler,NSApplicationDelegate,WKN
  case "platz":js("platzIst",(d["paths"] ?? "").components(separatedBy:"\n").map(platz))
  case "melde":melde(d["title"] ?? "deMule",d["text"] ?? "")
  case "energie":energie(d["was"] ?? "")
+ case "ton":if let n=d["name"],let t=NSSound(named:NSSound.Name(n)){t.volume=0.6;t.play()}
+ case "dateien":js("dateienDa",dateien(d["path"] ?? ""))
+ case "umziehen":
+ let paare=(try? JSONSerialization.jsonObject(with:Data((d["paare"] ?? "[]").utf8))) as? [[String]] ?? []
+ DispatchQueue.global().async{let l=paare.map{$0.count==2 ? umziehen($0[0],$0[1]) as Any? ?? NSNull():NSNull()};let t=UnsafeSendable(l);DispatchQueue.main.async{self.js("umgezogen",t.wert)}}
+ case "schau":
+ let seit=Date(timeIntervalSince1970:(Double(d["seit"] ?? "") ?? 0)/1000);var gefunden=[[Any]]()
+ for o in Set([NSHomeDirectory()+"/Downloads",d["dir"] ?? ""]) where !o.isEmpty{
+ for u in (try? fm.contentsOfDirectory(at:URL(fileURLWithPath:o),includingPropertiesForKeys:[.contentModificationDateKey,.addedToDirectoryDateKey,.fileSizeKey],options:.skipsHiddenFiles)) ?? [] where ["dlc","ccf","rsdf"].contains(u.pathExtension.lowercased()){
+ let v=try? u.resourceValues(forKeys:[.contentModificationDateKey,.addedToDirectoryDateKey,.fileSizeKey]),t=max(v?.contentModificationDate ?? .distantPast,v?.addedToDirectoryDate ?? .distantPast),n=v?.fileSize ?? 0
+ if t>seit && n>0 && n<5_000_000{gefunden.append([u.path,t.timeIntervalSince1970*1000])}
+ }}
+ if !gefunden.isEmpty{js("schauGefunden",gefunden)}
+ case "containerlesen":
+ if let u=exists(d["path"] ?? ""),["dlc","ccf","rsdf"].contains(u.pathExtension.lowercased()),let data=try? Data(contentsOf:u){js("container",[u.lastPathComponent,data.base64EncodedString()])}
+ case "klein":
+ if d["on"]=="1"{
+ gross=win.frame;let a=(win.screen ?? NSScreen.main)?.visibleFrame ?? win.frame
+ win.minSize=NSSize(width:200,height:60);win.setFrame(NSRect(x:a.maxX-286,y:a.minY+16,width:270,height:68),display:true);win.level = .floating
+ }else{win.level = .normal;if let g=gross{win.setFrame(g,display:true)};win.minSize=NSSize(width:856,height:440)}
  case "import":
  let p=NSOpenPanel();p.allowsMultipleSelection=true;p.allowedContentTypes=[.json,.javaScript,.plainText]
  if p.runModal() == .OK{for u in p.urls{if let t=try? String(contentsOf:u,encoding:.utf8){js("scriptFile",[u.lastPathComponent,t])}}}

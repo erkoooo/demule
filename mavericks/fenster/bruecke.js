@@ -15,6 +15,7 @@ const fenster=()=>chrome.app.window.current(),vorOrt={
   const b=fenster().outerBounds,x=b.left-e.screenX,y=b.top-e.screenY,zug=m=>{if(!(m.buttons&1))return los();b.setPosition(Math.round(m.screenX+x),Math.max(0,Math.round(m.screenY+y)))},los=()=>{removeEventListener('mousemove',zug,true);removeEventListener('mouseup',los,true)}
   addEventListener('mousemove',zug,true);addEventListener('mouseup',los,true)
  },
+ klein:d=>{const w=fenster(),b=w.innerBounds;if(d.on==='1'){vorOrt.gross={left:b.left,top:b.top,width:b.width,height:b.height};b.setMinimumSize(200,60);b.setSize(270,68);w.outerBounds.setPosition(screen.availLeft+screen.availWidth-286,screen.availTop+screen.availHeight-84);w.setAlwaysOnTop(true)}else{w.setAlwaysOnTop(false);const g=vorOrt.gross;if(g){b.setSize(g.width,g.height);b.setPosition(g.left,g.top)}b.setMinimumSize(856,440)}},
  front:()=>{fenster().show(true);fenster().focus()}
 }
 window.webkit={messageHandlers:{app:{postMessage:d=>{if(d.action in vorOrt){vorOrt[d.action](d);if(d.action!=='web'||d.cmd!=='blocker')return}post.push(d);raus()}}}}

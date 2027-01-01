@@ -1,3 +1,3 @@
 {"manifest_version":2,"key":"MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAl9JgmONhW4iAPXuWMc88dfRAuztVO1vUXESLNGqy6gmI8GZOG47heofHP//3U1K6u17VIRXJCBFw6bYKdZfM+e8g8KUbhmHn5WKHE/SuOGRCkPAsfUlxUwRxiCL17LjtiYQj5wJOgbx8BBPv4MoHWYnULVtwtNb1OCro2xZba/NP+rAHyA09NVQyrAp2v1woe2U+3MfWIDxK5R2AXN1SctmeJM3Lw+ry3ISNO/I155oiztRbKMyY0bzsu4e6D4DMVmKFjXBGAz2SQHbFfCJpQ4CQpAWPimT5MWq/ANuhIjI9SlMGPy3AdUDR+0pOf/L8vactrkVP7g28EV1msXWINQIDAQAB","name":"deMule","version":"1.0","icons":{"128":"logo.png"},
 "app":{"background":{"scripts":["start.js"]}},
-"permissions":["webview","storage","unlimitedStorage","<all_urls>"]}
+"permissions":["webview","storage","unlimitedStorage","app.window.alwaysOnTop","<all_urls>"]}
