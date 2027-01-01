@@ -1602,7 +1602,11 @@ function tagesSatz(){
 // ---- Entpacken nach …: pro Paket wählen, wohin. '' = wie immer, '-' = gar nicht
 const auspackZiel=new Map(),kurzPfad=d=>d.replace(/^\/Users\/[^/]+/,'~').replace(/^\/Volumes\//,''),auspackText=z=>z==='-'?'gar nicht':z?kurzPfad(z):'wie immer'
 function auspackPakete(){const l=downloads.items().filter(x=>typeof x.uuid==='number'&&ARCHIVE.test(x.name)),ids=new Set(l.map(x=>x.packageUUID));return downloads.packages.filter(p=>ids.has(p.uuid))}
-async function auspackInfo(ids){return (await jd('/extraction/getArchiveInfo',[],ids))||[]}
+async function auspackInfo(ids){
+ const l=(await jd('/extraction/getArchiveInfo',[],ids))||[];if(!l.length)return l
+ const s=(await jd('/extraction/getArchiveSettings',l.map(a=>a.archiveId)).catch(()=>0))||[]
+ return l.map((a,i)=>({...a,settings:s.find(x=>x?.archiveId===a.archiveId)||s[i]||{}}))
+}
 async function auspackLesen(ids){
  for(const id of ids)try{const a=(await auspackInfo([id])).map(x=>x.settings||{})[0];if(a)auspackZiel.set(id,a.autoExtract===false?'-':a.extractPath||'')}catch{}
 }
@@ -1625,7 +1629,7 @@ async function auspackSetzen(ids,ziel,still){
  const fertige=[]
  for(const p of packs){
   const z=ziel==='.'?p.saveTo:ziel,liste=await act('Entpacken nach',auspackInfo([p.uuid]))||[];if(!liste.length){log('„'+p.name+'“ ist kein Archiv, das der Esel kennt.');continue}
-  for(const a of liste)await act('Entpacken nach',jd('/extraction/setArchiveSettings',a.archiveId,{...a.settings,archiveId:a.archiveId,autoExtract:z!=='-',extractPath:z==='-'?'':z}))
+  for(const a of liste)await act('Entpacken nach',jd('/extraction/setArchiveSettings',a.archiveId,{...a.settings,archiveId:a.archiveId,autoExtract:z==='-'?false:z?true:null,extractPath:z==='-'?'':z}))
   auspackZiel.set(p.uuid,z);const k=(p.kids||[]).filter(x=>ARCHIVE.test(x.name));if(!still&&z!=='-'&&k.length&&k.every(x=>x.finished))fertige.push(p)
  }
  auspackKnopf();if(still)return
