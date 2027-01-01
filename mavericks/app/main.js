@@ -60,12 +60,13 @@ const motor={
  prepare(){
   mkdirs(path.join(DIR,'cfg'))
   this.write('org.jdownloader.api.RemoteAPIConfig.json',{deprecatedapienabled:true,deprecatedapiport:PORT,deprecatedapilocalhostonly:true,headlessmyjdownloadermandatory:false},true)
+  this.write('org.jdownloader.api.RemoteAPIConfig.externinterfaceauth.json',['filecrypt.cc','filecrypt.co','filecrypt.to'])
   this.write('language.json','de')
   const d=path.join(HOME,'Downloads/demule');mkdirs(d);this.write('org.jdownloader.settings.GeneralSettings.json',{defaultdownloadfolder:d})
  },
  launch(){
   if(this.quitting)return
-  const began=Date.now(),p=spawn(process.env.DEMULE_JAVA||path.join(RES,'java/bin/java'),['-Xmx768m','-Djava.awt.headless=true','-jar',JAR,'-norestart'],{cwd:DIR,stdio:'ignore'})
+  const began=Date.now(),p=spawn(process.env.DEMULE_JAVA||path.join(RES,'java/bin/java'),['-Xmx768m','-Djd.randomNumber='+CNL,'-Djava.awt.headless=true','-jar',JAR,'-norestart'],{cwd:DIR,stdio:'ignore'})
   let over=false;const end=()=>{if(!over){over=true;this.ended(began)}}
   p.on('error',e=>{over=true;this.process=null;engine('fehler','Der Motor startet nicht: '+e.message)});p.on('exit',end)
   this.process=p;if(!p.pid)return
@@ -100,6 +101,8 @@ const motor={
 const engine=(state,t)=>js('engine',[state,t])
 
 // ---- Browser: Chromium Legacy in eigenen Fenstern. Eine kleine Erweiterung verbindet ihn mit deMule.
+// Daran erkennt der Motor, dass ein Click'n'Load aus dem eigenen Browser kommt, und fragt nicht nach
+const CNL=crypto.randomBytes(16).toString('hex')
 const TOKEN=crypto.randomBytes(24).toString('hex'),CHROMIUM=process.env.DEMULE_CHROMIUM||path.join(RES,'Chromium.app/Contents/MacOS/Chromium')
 const lines={web:[],yt:[],ui:[]},waiting={web:null,yt:null,ui:null},seen={web:0,yt:0,ui:0};let bridgePort=0
 let orderId=0
@@ -274,7 +277,7 @@ const view={on:false,process:null,alive:false,
  start(){
   const from=path.join(RES,'fenster'),to=path.join(BASE,'browser/fenster');mkdirs(to)
   for(const f of fs.readdirSync(from)){const a=path.join(from,f),b=path.join(to,f);let same=false;try{same=fs.statSync(b).size===fs.statSync(a).size&&fs.readFileSync(a).equals(fs.readFileSync(b))}catch(e){}if(!same)fs.writeFileSync(b,fs.readFileSync(a))}
-  fs.writeFileSync(path.join(to,'config.js'),'const DEMULE='+JSON.stringify({port:bridgePort,token:TOKEN,style:prefs.frame||'xp',bau:app.getVersion()}),{mode:0o600})
+  fs.writeFileSync(path.join(to,'config.js'),'const DEMULE='+JSON.stringify({port:bridgePort,token:TOKEN,cnl:CNL,style:prefs.frame||'xp',bau:app.getVersion()}),{mode:0o600})
   this.on=true;this.alive=false
   const p=launchChromium(path.join(BASE,'browser/deMule'),['--disable-features=ChromeAppsDeprecation,Translate,MediaRouter','--silent-launch','--load-and-launch-app='+to]);this.process=p
   const over=e=>{if(this.process!==p)return;this.process=null;if(closing)return;if(this.alive)finish();else this.fail(e&&e.message||'beendet')}

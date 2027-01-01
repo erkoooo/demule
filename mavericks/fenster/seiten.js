@@ -45,6 +45,10 @@ const seiten=(()=>{
    if(e.messageType!=='confirm'){webNote(String(e.messageText).slice(0,200));return}
    e.preventDefault();const d=e.dialog;ask({title:stelle(t.url)||'Webseite',text:String(e.messageText).slice(0,500),ok:'OK'}).then(a=>a?d.ok():d.cancel())
   })
+  // Click'n'Load aus dem eigenen Browser: geht ohne Nachfrage an den Motor
+  const MOTOR={urls:['http://127.0.0.1:9666/*','http://localhost:9666/*']}
+  v.request.onBeforeSendHeaders.addListener(d=>({requestHeaders:[...d.requestHeaders.filter(h=>h.name.toLowerCase()!=='jd.randomnumber'),{name:'jd.randomnumber',value:DEMULE.cnl}]}),MOTOR,['blocking','requestHeaders'])
+  v.request.onCompleted.addListener(d=>{if(d.method==='POST'&&d.statusCode<300&&/\/flash\/add/.test(d.url))webNote('Click’n’Load empfangen. Die Links kommen in den Linksammler.')},MOTOR)
   v.request.onBeforeRequest.addListener(d=>blocker.netz(d,t),{urls:['<all_urls>']},['blocking'])
  }
  return {tabs,befehl(d){

@@ -2,6 +2,9 @@ import Cocoa
 import WebKit
 import JavaScriptCore
 
+// Daran erkennt der Motor, dass ein Click'n'Load aus dem eigenen Browser kommt, und fragt nicht nach
+let cnlSecret=UUID().uuidString
+
 // Ganz schlichter Browser: höchstens fünf Tabs, Werbeblocker, Popup-Sperre, Click'n'Load.
 // Die Leiste zeichnet ui/app.js, hier leben nur die Webseiten selbst.
 @MainActor final class Browser:NSObject,WKNavigationDelegate,WKUIDelegate,WKScriptMessageHandler,WKDownloadDelegate {
@@ -148,6 +151,7 @@ import JavaScriptCore
  var r=URLRequest(url:URL(string:"http://127.0.0.1:9666"+path)!);r.httpMethod="POST"
  r.setValue("application/x-www-form-urlencoded",forHTTPHeaderField:"Content-Type")
  if let p=d["page"] as? String{r.setValue(p,forHTTPHeaderField:"Referer")}
+ r.setValue(cnlSecret,forHTTPHeaderField:"jd.randomnumber")
  r.httpBody=Data(f.map{($0.key.addingPercentEncoding(withAllowedCharacters:ok) ?? "")+"="+($0.value.addingPercentEncoding(withAllowedCharacters:ok) ?? "")}.joined(separator:"&").utf8)
  tell("webNote","Click’n’Load empfangen. Die Links kommen in den Linksammler.")
  Task{do{_=try await URLSession.shared.data(for:r)}catch{tell("webNote","Click’n’Load hat nicht geklappt: "+error.localizedDescription)}}

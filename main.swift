@@ -56,6 +56,7 @@ enum FrameStyle:String, CaseIterable {case xp, vista, platinum, aqua}
  private func prepare() throws{
  try fm.createDirectory(at:dir.appendingPathComponent("cfg"),withIntermediateDirectories:true)
  try write("org.jdownloader.api.RemoteAPIConfig.json",["deprecatedapienabled":true,"deprecatedapiport":port,"deprecatedapilocalhostonly":true,"headlessmyjdownloadermandatory":false],always:true)
+ try write("org.jdownloader.api.RemoteAPIConfig.externinterfaceauth.json",["filecrypt.cc","filecrypt.co","filecrypt.to"])
  try write("language.json","de")
  let downloads=fm.urls(for:.downloadsDirectory,in:.userDomainMask)[0].appendingPathComponent("demule")
  try fm.createDirectory(at:downloads,withIntermediateDirectories:true)
@@ -65,7 +66,7 @@ enum FrameStyle:String, CaseIterable {case xp, vista, platinum, aqua}
  guard !quitting else{return}
  let p=Process(),began=Date()
  p.executableURL=Bundle.main.resourceURL!.appendingPathComponent("java-"+chip+"/bin/java")
- p.arguments=["-Xmx1g","-Djava.awt.headless=true","-jar",jar.path,"-norestart"]
+ p.arguments=["-Xmx1g","-Djd.randomNumber="+cnlSecret,"-Djava.awt.headless=true","-jar",jar.path,"-norestart"]
  p.currentDirectoryURL=dir
  p.standardInput=FileHandle.nullDevice;p.standardOutput=FileHandle.nullDevice;p.standardError=FileHandle.nullDevice
  p.terminationHandler={ [weak self] _ in Task{ @MainActor in self?.ended(began) } }
