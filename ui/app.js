@@ -1,6 +1,6 @@
 const $=id=>document.getElementById(id)
 function send(action,fields={}){window.webkit.messageHandlers.app.postMessage({action,...fields})}
-function icon(id){return '<i style="display:inline-block;vertical-align:middle;margin-right:3px;width:16px;height:16px;background:var(--'+(id==='video'?'film':id==='box'?'zip':'arrow')+')"></i>'}
+function icon(id){return '<i style="display:inline-block;vertical-align:middle;margin-right:3px;width:16px;height:16px;background:var(--'+({video:'film',box:'zip',folder:'ordner',music:'note'}[id]||'arrow')+')"></i>'}
 function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
 $('titlebar').onmousedown=e=>{if(e.target.tagName==='BUTTON')return;if(e.detail===2)send('min');else send('drag')}
 
@@ -204,6 +204,18 @@ const PRIO={HIGHEST:'Höchste',HIGHER:'Höher',HIGH:'Hoch',DEFAULT:'Normal',LOW:
 function kind(l){return l.finished?'done':!l.enabled?'pause':l.running?'run':cleanStatus(l.status)?'error':'wait'}
 
 // ---- Liste mit Paketen, für Transfers und Linksammler
+// Jede Datei zeigt, was sie ist: Archiv, Film, Musik oder etwas anderes
+const ARCHIVE=/\.(rar|zip|7z|r\d\d|tar|gz|bz2|xz|\d{3})$/i,FILM=/\.(mkv|mp4|avi|mov|webm|m4v|wmv|mpe?g|ts|flv|vob)$/i,TON=/\.(mp3|m4a|flac|ogg|opus|wav|aac|wma|aiff)$/i,DABEI=/\.(srt|sub|idx|ass|nfo|sfv|jpe?g|png|txt)$/i
+function art(l){return ARCHIVE.test(l.name)?'box':TON.test(l.name)||l.ton?'music':FILM.test(l.name)||l.host==='youtube.com'?'video':'add'}
+// Wie ein Paket aussieht: 'einzeln' (jede Datei eine eigene Zeile), 'box' (Archive) oder 'folder'
+function packArt(p){
+ const k=p.kids;if(!k.length)return 'box'
+ const arten=k.map(art),media=x=>x==='video'||x==='music'
+ if(k.length===1)return arten[0]==='box'?'box':'einzeln'
+ if(p.playlist)return 'folder'
+ if(arten.some(media)&&k.every((l,i)=>media(arten[i])||DABEI.test(l.name)))return 'einzeln'
+ return arten.some(a=>a==='box')&&k.every((l,i)=>arten[i]==='box'||DABEI.test(l.name))?'box':'folder'
+}
 class Tree{
  constructor(body,cols,paintRow,menu){
   Object.assign(this,{body,cols,paintRow,menu,rows:new Map(),order:[],shut:new Map(),packages:[],links:[],anchor:null,filter:()=>true})
@@ -218,12 +230,13 @@ class Tree{
   for(const p of this.sorted(this.packages.map(p=>{p.kids=kids.get(p.uuid)||[];return p}))){
    const list=this.sorted(p.kids.filter(this.filter))
    if(!list.length&&this.filtering)continue
+   p.art=packArt(p);if(p.art==='einzeln'){for(const l of list)want.push(['l'+l.uuid,l,true]);continue}
    want.push(['p'+p.uuid,p])
-   if(this.open(p))for(const l of list)want.push(['l'+l.uuid,l])
+   if(p.kids.length>1&&this.open(p))for(const l of list)want.push(['l'+l.uuid,l])
   }
   const keys=new Set(want.map(w=>w[0]))
   for(const [k,r] of this.rows)if(!keys.has(k)){r.remove();this.rows.delete(k)}
-  want.forEach(([k,d],n)=>{
+  want.forEach(([k,d,solo],n)=>{
    let r=this.rows.get(k)
    if(!r){
     r=el('tr');for(let i=0;i<this.cols;i++)r.insertCell();r.key=k;this.rows.set(k,r)
@@ -231,7 +244,7 @@ class Tree{
     r.oncontextmenu=e=>{e.preventDefault();this.menu(e)}
     r.ondblclick=()=>this.twice(r)
    }
-   r.data=d;r.pkg=k[0]==='p'
+   r.data=d;r.solo=!!solo;r.pkg=k[0]==='p'
    if(this.body.children[n]!==r)this.body.insertBefore(r,this.body.children[n]||null)
    r.classList.toggle('off',!d.enabled);r.classList.toggle('pkg',r.pkg)
    this.paintRow(r,d)
@@ -240,12 +253,13 @@ class Tree{
  }
  sorted(list){const o=settings.sort[this.id];if(!o)return list;const f=SORT[o.key][1];return [...list].sort((a,b)=>{const x=f(a),y=f(b);return (typeof x==='string'?x.localeCompare(y,'de',{numeric:true}):x-y)*o.dir})}
  name(r,d,file){
-  const c=r.cells[0],sig=d.name+(r.pkg?this.open(d)+'/'+d.childCount:'')
+  const c=r.cells[0],sig=d.name+(r.pkg?this.open(d)+'/'+d.childCount+d.art:r.solo+art(d))
   if(c.sig===sig)return;c.sig=sig;c.replaceChildren()
   if(r.pkg){
    const t=el('span',this.open(d)?'⊟':'⊞','twist');t.onmousedown=e=>{e.stopPropagation();this.toggle(d)};c.append(t)
-   c.insertAdjacentHTML('beforeend',icon('box'));c.append(d.name+'  ('+d.childCount+')')
-  }else{const s=el('span',null,'indent');c.append(s);s.insertAdjacentHTML('afterend',icon(/\.(rar|zip|7z|r\d\d)$/i.test(d.name)?'box':/\.(mkv|mp4|avi|mov|webm|m4v|wmv)$/i.test(d.name)?'video':'add'));c.append(d.name)}
+   if(d.kids.length===1){t.textContent='';t.style.visibility='hidden'}
+   c.insertAdjacentHTML('beforeend',icon(d.art));c.append(d.name+(d.kids.length===1?'':'  ('+d.childCount+')'))
+  }else{const s=el('span',null,r.solo?'indent solo':'indent');c.append(s);s.insertAdjacentHTML('afterend',icon(art(d)));c.append(d.name)}
   c.title=d.name
  }
  toggle(p){this.shut.set(p.uuid,this.open(p));this.paint()}
@@ -323,8 +337,8 @@ const downloads=new Tree($('downloads'),7,function(r,d){
  if(!c[3].firstChild)c[3].append(el('canvas',null,'chunks'))
  chunks(c[3].firstChild,r.pkg?d.kids:[d]);c[3].title=(r.pkg?packDone(d):done(d)).toFixed(1)+' %'
  set(c[4],r.pkg?(d.hosts||[]).join(', '):d.host||'')
- const k=r.pkg?'':kind(d)
- set(c[5],cleanStatus(d.status)||(r.pkg?(run?'Lädt …':''):{done:'Fertiggestellt',pause:'Pausiert',run:'Lädt …',wait:dlState==='RUNNING'?'Wartet':'Angehalten'}[k]||''))
+ const allein=r.pkg&&d.kids.length===1?d.kids[0]:null,k=allein?kind(allein):r.pkg?'':kind(d)
+ set(c[5],cleanStatus(d.status)||allein&&cleanStatus(allein.status)||(r.pkg&&!allein?(run?'Lädt …':''):{done:'Fertiggestellt',pause:'Pausiert',run:'Lädt …',wait:dlState==='RUNNING'?'Wartet':'Angehalten'}[k]||''))
  set(c[6],run&&d.eta>0?duration(d.eta):'–')
 },downloadMenu);downloads.id='d'
 const ONLINE={ONLINE:'Online',OFFLINE:'Offline',TEMP_UNKNOWN:'Gerade nicht prüfbar',UNKNOWN:'Wird geprüft …'}
@@ -899,9 +913,9 @@ function videoLists(){
   for(const v of videos.filter(v=>v.stage===stage)){
    const key='p'+stage+(v.group||v.uuid),q=v.quality||settings.ytQuality
    if(!groups.has(key))groups.set(key,[]);groups.get(key).push(v)
-   out[L].push({uuid:v.uuid,packageUUID:key,name:v.title+(v.looking||v.offline?'':'.'+(v.ext||(q==='audio'?settings.ytAudio:'mp4'))),host:'youtube.com',url:v.url,path:v.path,bytesTotal:v.total,bytesLoaded:v.loaded,speed:v.speed||0,eta:v.eta,running:v.state==='run',finished:v.state==='done',enabled:v.state!=='pause',status:v.status||'',addedDate:v.addedDate,finishedDate:v.finishedDate,availability:v.looking?'':v.offline?'OFFLINE':'ONLINE',comment:v.comment||'',variants:stage==='grab'&&!v.looking&&!v.offline})
+   out[L].push({uuid:v.uuid,packageUUID:key,name:v.title+(v.looking||v.offline?'':'.'+(v.ext||(q==='audio'?settings.ytAudio:'mp4'))),host:'youtube.com',ton:q==='audio',url:v.url,path:v.path,bytesTotal:v.total,bytesLoaded:v.loaded,speed:v.speed||0,eta:v.eta,running:v.state==='run',finished:v.state==='done',enabled:v.state!=='pause',status:v.status||'',addedDate:v.addedDate,finishedDate:v.finishedDate,availability:v.looking?'':v.offline?'OFFLINE':'ONLINE',comment:v.comment||'',variants:stage==='grab'&&!v.looking&&!v.offline})
   }
-  for(const [key,l] of groups){const sum=k=>l.reduce((n,v)=>n+(v[k]||0),0),all=f=>l.every(f);out[P].push({uuid:key,name:l[0].group||l[0].title,childCount:l.length,hosts:['youtube.com'],bytesTotal:sum('total'),bytesLoaded:sum('loaded'),speed:sum('speed'),eta:sum('speed')?(sum('total')-sum('loaded'))/sum('speed'):0,finished:all(v=>v.state==='done'),enabled:!all(v=>v.state==='pause'),saveTo:videoDir(l[0]),status:l.length===1?l[0].status||'':'',onlineCount:l.filter(v=>!v.offline&&!v.looking).length,offlineCount:l.filter(v=>v.offline).length})}
+  for(const [key,l] of groups){const sum=k=>l.reduce((n,v)=>n+(v[k]||0),0),all=f=>l.every(f);out[P].push({uuid:key,playlist:!!l[0].group,name:l[0].group||l[0].title,childCount:l.length,hosts:['youtube.com'],bytesTotal:sum('total'),bytesLoaded:sum('loaded'),speed:sum('speed'),eta:sum('speed')?(sum('total')-sum('loaded'))/sum('speed'):0,finished:all(v=>v.state==='done'),enabled:!all(v=>v.state==='pause'),saveTo:videoDir(l[0]),status:l.length===1?l[0].status||'':'',onlineCount:l.filter(v=>!v.offline&&!v.looking).length,offlineCount:l.filter(v=>v.offline).length})}
  }
  return out
 }
@@ -1377,6 +1391,6 @@ function scriptFile([name,text]){
  try{const d=JSON.parse(text);for(const x of Array.isArray(d)?d:d.scripts||[d])if(x&&typeof x.script==='string')add.push({...STARTER,...x,id:Date.now()+add.length})}catch{add=[{...STARTER,name:name.replace(/\.\w+$/,''),script:text,id:Date.now()}]}
  if(!add.length)return log(name+' enthält kein Skript.');scripts.push(...add);scriptAt=scripts.length-1;scriptSave(many(add.length,'Skript','Skripte')+' aus '+name+' geladen.')
 }
-log('deMule v0.7.1. Der Esel ist zurück!')
+log('deMule v0.7.2. Der Esel ist zurück!')
 send('load')
 
