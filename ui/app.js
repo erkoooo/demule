@@ -137,7 +137,7 @@ function engine([state,text]){
 }
 async function connected(){
  try{
-  setTimeout(()=>checkUpdate(false),20000);setTimeout(youtubeFresh,45000)
+  setTimeout(()=>checkUpdate(false),20000);setTimeout(youtubeFresh,45000);if(settings.scripts)setTimeout(scriptsOn,4000)
   motor.version=String(await jd('/jd/getCoreRevision'))
   folder=await jd('/config/get',GENERAL,null,'DefaultDownloadFolder')||'';$('folder').textContent=folder.split('/').slice(-2).join(' / ')
   const list=await accounts();for(const a of list)if(a.errorString)log('Konto '+a.hostname+': '+a.errorString);else log('Konto '+a.hostname+' ist bereit.')
@@ -1155,7 +1155,7 @@ async function checkUpdate(loud){
 }
 async function afterQuiet(){
  showUpdate('ok');settings.lastUpdate=Date.now();saveSettings()
- if(afterScript){const f=afterScript;afterScript=null;await f()}else log('Update erfolgreich. Alles ist aktuell, der Esel ist auf dem neuesten Stand.',null,'ok')
+ if(afterScript){const f=afterScript;afterScript=null;await f()}else {log('Update erfolgreich. Alles ist aktuell, der Esel ist auf dem neuesten Stand.',null,'ok');if(settings.scripts)scriptsOn()}
  poll()
 }
 
@@ -1206,6 +1206,15 @@ const EVI='org.jdownloader.extensions.eventscripter.EventScripterConfig',EVS='cf
 const TRIGGER=[['ON_ARCHIVE_EXTRACTED','Archiv wurde entpackt'],['ON_PACKAGE_FINISHED','Paket ist fertig'],['ON_DOWNLOAD_CONTROLLER_START','Ein Download startet'],['ON_DOWNLOAD_CONTROLLER_STOPPED','Ein Download hört auf'],['ON_NEW_FILE','Eine neue Datei ist da'],['ON_NEW_LINK','Ein neuer Link kommt dazu'],['ON_NEW_CRAWLER_JOB','Links werden gesucht'],['ON_JDOWNLOADER_STARTED','Motor ist gestartet'],['INTERVAL','Regelmäßig'],['NONE','Nur von Hand']]
 const STARTER={name:'Neues Skript',eventTrigger:'ON_PACKAGE_FINISHED',enabled:false,eventTriggerSettings:{},script:'// Wird ausgeführt, wenn das gewählte Ereignis eintritt.\n// "package" ist hier das fertige Paket.\nlog("Fertig: " + package.getName());\n'}
 let scripts=null,scriptAt=0
+// Erst zufrieden sein, wenn der Skripter zweimal hintereinander wirklich an ist
+async function scriptsOn(){
+ let good=0
+ for(let i=0;i<40;i++){
+  try{if(await jd('/extensions/isInstalled','eventscripter')){if(await jd('/extensions/isEnabled',EVC)===true){if(++good>1)return true}else{good=0;await jd('/extensions/setEnabled',EVC,true)}}}catch{}
+  await wait(1200)
+ }
+ return false
+}
 async function scriptsPage(body){
  const f=el('fieldset');f.append(el('legend','Skripte'));body.append(f)
  if(!ready){f.append(el('p',motor.text));return}
@@ -1214,7 +1223,7 @@ async function scriptsPage(body){
  if(!on){
   const b=el('button','Skripte einschalten');f.append(el('p','Skripte führen eigene Befehle aus, wenn etwas passiert, zum Beispiel nach dem Entpacken. Der Motor holt dafür einmal einen Zusatz und startet leise neu. Das dauert etwa 20 Sekunden.'),b)
   b.onclick=async()=>{if(!await idle())return log('Erst die laufenden Downloads fertig werden lassen, dann Skripte einschalten.');b.disabled=true;b.textContent='Wird eingeschaltet …';await jd('/extensions/install','eventscripter').catch(()=>0);for(let i=0;i<20&&await jd('/update/isUpdateAvailable')!==true;i++)await wait(1000)
-   afterScript=async()=>{for(let i=0;i<20;i++){try{if(await jd('/extensions/isInstalled','eventscripter')){await jd('/extensions/setEnabled',EVC,true);log('Skripte sind eingeschaltet.',null,'ok');break}}catch{}await wait(1000)}await wait(1500);if(page===9)show(9)};quietRestart()}
+   afterScript=async()=>{settings.scripts=true;saveSettings();log(await scriptsOn()?'Skripte sind eingeschaltet.':'Skripte ließen sich nicht einschalten. Unter Options → Skripte nochmal versuchen.');if(page===9)show(9)};quietRestart()}
   return
  }
  scripts=await jd('/config/get',EVI,EVS,'Scripts').catch(()=>null)||[]
