@@ -162,3 +162,4 @@ footer span#status{flex:1}#laune{flex:0 0 26px;height:16px;position:relative;mar
 #page .blick table{width:100%;table-layout:fixed}.blick th,.blick td{background:none!important;border:0!important;padding:1px 4px 1px 0!important;height:auto;text-align:left!important;font-weight:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.blick th{width:60px;color:#666}.blick td{font-weight:bold}.blick td.fehlt{color:#b00;font-weight:normal}#page .blick button{margin:6px 0 0}
 #inside .entry.sel,#inside .entry.sel:hover{background:#316ac5;color:white}
 .blick th,.blick td{box-shadow:none!important}
+#askbody .tmdbinfo{margin:8px 0 4px;color:#444;min-height:14px}#askbody .tmdbinfo:empty{min-height:0;margin:0}#askbody .tmdbinfo+select{width:100%}#askbody .tmdbinfo+select[hidden]{display:none}

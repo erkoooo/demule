@@ -184,7 +184,7 @@ import UniformTypeIdentifiers
  }
  // Freie Musikdatenbanken abfragen, nur diese drei
  func lookup(_ id:String,_ url:String){
- guard let u=URL(string:url),u.scheme=="https",["api.deezer.com","itunes.apple.com","musicbrainz.org","www.youtube.com"].contains(u.host ?? "") else{return tell("fetched",[id,""])}
+ guard let u=URL(string:url),u.scheme=="https",["api.deezer.com","itunes.apple.com","musicbrainz.org","api.themoviedb.org","www.youtube.com"].contains(u.host ?? "") else{return tell("fetched",[id,""])}
  var r=URLRequest(url:u);r.timeoutInterval=18;r.setValue("demule/0.6 ( https://github.com/erkoooo )",forHTTPHeaderField:"User-Agent")
  Task{let d=(try? await URLSession.shared.data(for:r))?.0;tell("fetched",[id,d.map{String(decoding:$0,as:UTF8.self)} ?? ""])}
  }

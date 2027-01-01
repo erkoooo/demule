@@ -7,7 +7,7 @@ $('titlebar').onmousedown=e=>{if(e.target.tagName==='BUTTON')return;if(e.detail=
 // ---- Leiste und Seiten
 const labels=['Disconnect','Kad','Servers','Transfers','Search','Shared Files','Messages','IRC','Statistics','Options','Tools','Help']
 const tips=['Alle Downloads anhalten oder weiterlaufen lassen','Motor und Verbindung','Konten für Deepbrid, LinkSnappy und alle Hoster','Alle Downloads','Kleiner Browser mit Werbeblocker','Geladene Dateien und entpackte Ordner','Alles, was der Esel zu melden hat','Linksammler: neue Links prüfen und starten','Live-Statistik','Alle Einstellungen','Updates und Werkzeuge','Hilfe']
-const settings={clipboard:false,autostart:false,home:'https://duckduckgo.com/',cols:{},dirs:[],blocker:true,split:0,sort:{},youtube:false,ytStamp:0,ytQuality:'best',ytParallel:3,ytFolder:'',dirMusic:'',dirVideo:'',dirArchive:'',ytMode:'video',ytList:'ask',ytAudio:'mp3',ytTags:true,ytNumber:true,ytSubs:false,ytLang:'de,en',ytCover:true,lastUpdate:0,bremse:null,bremsTempo:500,weg:[],toene:true,entpackOrte:[],entpackImmer:{},ytGebremst:0,nacht:false,nachtVon:1,nachtBis:7,schauDlc:true,archivTage:3}
+const settings={clipboard:false,autostart:false,home:'https://duckduckgo.com/',cols:{},dirs:[],blocker:true,split:0,sort:{},youtube:false,ytStamp:0,ytQuality:'best',ytParallel:3,ytFolder:'',dirMusic:'',dirVideo:'',dirArchive:'',ytMode:'video',ytList:'ask',ytAudio:'mp3',ytTags:true,ytNumber:true,ytSubs:false,ytLang:'de,en',ytCover:true,lastUpdate:0,bremse:null,bremsTempo:500,weg:[],toene:true,entpackOrte:[],entpackImmer:{},tmdb:'',ytGebremst:0,nacht:false,nachtVon:1,nachtBis:7,schauDlc:true,archivTage:3}
 const stats={since:0,starts:0,total:0,files:0,packs:0,bad:0,unpacked:0,popups:0,peak:0,seconds:0,hours:{},days:{},hosts:{}}
 const videos=[],QUALITY=[['best','Beste Qualität'],['2160','4K (2160p)'],['1440','1440p'],['1080','1080p'],['720','720p'],['480','480p'],['audio','Musik (nur Ton)']]
 let page=3,historyData=[],motor={state:'start',text:'Der Motor startet …',version:''},ready=false,dlState='IDLE',speed=0,folder=''
@@ -631,6 +631,64 @@ function dirButton(e){
  e.stopPropagation();openMenu(e,some?'Zielordner für die Auswahl':'Zielordner für alle',dirMenu('/linkgrabberv2',packs))
 }
 // Umbenennen mit der Eingabetaste, auf Wunsch mit Punkten statt Leerzeichen
+const jahrHeute=new Date().getFullYear(),TAGS=/[\s._\-([]+(german|deutsch|english|turkish|dl|dual|multi|ac3d?|dts|eac3|aac|md|ld|uncut|extended|unrated|remastered|directors?[\s._]cut|complete|proper|repack|internal|2160p|1080[pi]|720p|480p|4k|uhd|hdr|blu-?ray|bdrip|brrip|web-?(dl|rip)?|hdtv|dvd(rip|r)?|x26[45]|h[\s._]?26[45]|hevc|xvid)(?=[\s._\-)\]]|$).*$/i
+// „Film.X.1999.x264…“ → Titel und Jahr. Es zählt das letzte Jahr, das nicht ganz vorn steht („2001.Odyssee.im.Weltraum.1968“)
+function filmTeile(t){
+ let jahr='',vorn=t;for(const m of t.matchAll(/(^|[\s._\-([])((?:19|20)\d\d)(?=[\s._\-)\]]|$)/g))if(m.index+m[1].length>0&&+m[2]<=jahrHeute+2&&/[\p{L}\p{N}]/u.test(t.slice(0,m.index))){jahr=m[2];vorn=t.slice(0,m.index)}
+ if(!jahr)vorn=t.replace(TAGS,'');return {titel:vorn.replace(/[._]+/g,' ').replace(/[\[\]{}()]/g,' ').replace(/\s+/g,' ').replace(/[\s\-–]+$/,'').trim(),jahr}
+}
+const UMBEN=[['punkt','Leerzeichen durch Punkte ersetzen'],['leer','Punkte durch Leerzeichen ersetzen'],['jahr','Filmtitel erkennen: Jahr in Klammern, alles danach weg'],['tmdb','Abgleichen mit TMDB']]
+function umbenennFelder(b,field,file){
+ settings.umben??={punkt:!!settings.dots};const an=settings.umben,box={},info=el('p',null,'tmdbinfo'),wahl=el('select'),ende=file?(field.value.match(/(\.part\d+)?\.\w{2,4}$/i)||[''])[0]:'';let basis=field.value.slice(0,field.value.length-ende.length),film=null,lauf=0
+ const fertig=()=>{let t=basis;if(film&&an.tmdb)t=film;else if(an.jahr){const f=filmTeile(t);if(f.jahr&&f.titel)t=f.titel+' ('+f.jahr+')'};if(an.leer)t=t.replace(/[._]+/g,' ').replace(/\s+/g,' ').trim();if(an.punkt)t=dotted(t);field.value=t+ende}
+ const suchen=async()=>{
+  film=null;wahl.hidden=true;info.textContent='';const n=++lauf;if(!an.tmdb)return fertig()
+  const f=filmTeile(basis);info.textContent='Der Esel fragt bei TMDB nach „'+f.titel+'“'+(f.jahr?' ('+f.jahr+')':'')+' …';const x=await tmdbSuche(f.titel,f.jahr);if(n!==lauf||!b.contains(info))return
+  if(x.fehler){info.textContent=x.fehler;return fertig()}
+  wahl.replaceChildren();if(!x.sicher){const o=el('option','Welcher Film ist es?');o.value='';wahl.append(o)}
+  for(const m of x.liste){const o=el('option',m.name+(m.original?'  ·  '+m.original:''));o.value=m.name;wahl.append(o)};wahl.hidden=false
+  film=x.sicher?x.liste[0].name:null;info.textContent=x.sicher?(f.jahr&&x.liste[0].jahr!==f.jahr?'Gefunden. Bei TMDB ist er von '+x.liste[0].jahr+', das Jahr wird übernommen.':'Bei TMDB gefunden.'):'Nicht eindeutig. Bitte den richtigen auswählen.';fertig()
+ }
+ wahl.hidden=true;wahl.onchange=()=>{film=wahl.value||null;fertig()}
+ for(const [k,t] of UMBEN){
+  const c=box[k]=el('input'),w=el('label',null,'dots');c.type='checkbox';c.checked=!!an[k];w.append(c,' '+t);b.append(w)
+  c.onchange=async()=>{
+   if(k==='tmdb'&&c.checked&&!settings.tmdb){const s=await tmdbSchluessel();if(!s){c.checked=false;return}}
+   an[k]=c.checked;if(c.checked&&k==='punkt')an.leer=box.leer.checked=false;if(c.checked&&k==='leer')an.punkt=box.punkt.checked=false;saveSettings();k==='tmdb'?suchen():fertig();field.focus()
+  }
+ }
+ b.append(info,wahl)
+ field.addEventListener('input',()=>{if(an.punkt&&/\s/.test(field.value)){const at=field.selectionStart;field.value=field.value.replace(/\s/g,'.');field.setSelectionRange(at,at)};const v=field.value;basis=ende&&v.endsWith(ende)?v.slice(0,v.length-ende.length):v;film=null;lauf++;wahl.hidden=true;info.textContent=an.tmdb?'Eigener Name. Für einen neuen Abgleich den Haken bei TMDB aus- und einschalten.':''})
+ if(an.tmdb&&!settings.tmdb)an.tmdb=box.tmdb.checked=false
+ fertig();if(an.tmdb)suchen()
+}
+// TMDB: einzige Quelle für Filmtitel. Deutscher Titel, Jahr so, wie es dort steht
+async function tmdbSuche(titel,jahr){
+ if(!titel)return {fehler:'Kein Filmtitel erkannt.'}
+ const frage=async(q,j)=>fetchJson('https://api.themoviedb.org/3/search/movie?include_adult=false&language=de-DE&api_key='+encodeURIComponent(settings.tmdb)+'&query='+encodeURIComponent(q)+(j?'&year='+j:''))
+ const worte=titel.split(' '),alle=new Map();let d=null
+ for(let n=worte.length;n>=Math.max(1,worte.length-2)&&!alle.size;n--){
+  const q=worte.slice(0,n).join(' ');for(const j of jahr?[jahr,'']:['']){d=await frage(q,j);if(!d)return {fehler:'TMDB antwortet nicht. Internet und Schlüssel prüfen (Options → Allgemein).'};if(d.status_code===7)return {fehler:'TMDB kennt den Schlüssel nicht. Unter Options → Allgemein neu eintragen.'};if(d.success===false)return {fehler:'TMDB: '+(d.status_message||'Fehler')};for(const m of d.results||[])if(m.title&&!alle.has(m.id))alle.set(m.id,m)}
+ }
+ const soll=plainWords(titel),gleich=t=>{const w=plainWords(t);if(!w.length||!soll.length)return 0;const n=soll.filter(x=>w.includes(x)).length;return n/soll.length*.7+n/w.length*.3}
+ const l=[...alle.values()].map(m=>{const y=(m.release_date||'').slice(0,4),g=Math.max(gleich(m.title),gleich(m.original_title),gleich(String(m.title).split(/[:–]| - /)[0])*.97),ab=jahr&&y?Math.abs(y-jahr):y?0:9;return {jahr:y,g,ab,pop:m.popularity||0,name:filmName(m.title)+(y?' ('+y+')':''),original:m.original_title!==m.title?m.original_title:''}})
+  .sort((a,b)=>(b.g-Math.min(b.ab,6)*.12)-(a.g-Math.min(a.ab,6)*.12)||b.pop-a.pop).slice(0,8)
+ if(!l.length)return {fehler:'TMDB kennt keinen Film mit dem Namen „'+titel+'“. Der Name bleibt.'}
+ const nah=l.filter(m=>m.ab<=1),[e]=l;return {liste:l,sicher:jahr?e.ab<=2&&(e.g>=.65||nah.length===1&&e.ab<=1):e.g>=.99&&l.filter(m=>m.g>=.99).length===1}
+}
+const filmName=t=>String(t).replace(/\s*:\s*/g,' - ').replace(/\//g,'-').replace(/\s+/g,' ').trim()
+async function tmdbSchluessel(){
+ for(let hinweis='';;){
+  const a=await frageEigen({title:'TMDB-Schlüssel',text:(hinweis?hinweis+'\n':'')+'TMDB braucht einmal einen kostenlosen Schlüssel:\n1. Auf themoviedb.org anmelden oder ein Konto machen.\n2. Kontoeinstellungen öffnen, links auf „API“, Schlüssel beantragen (Developer).\n3. Den kurzen „API-Schlüssel“ hier einfügen.',input:settings.tmdb||'',ok:'Speichern'})
+  if(!a)return '';const k=a.trim();if(/^[0-9a-f]{32}$/i.test(k)){settings.tmdb=k;saveSettings();return k}
+  hinweis=k.startsWith('eyJ')?'Das ist der lange Token. Gebraucht wird der kurze API-Schlüssel mit 32 Zeichen.':'Der Schlüssel hat genau 32 Zeichen. Bitte nochmal kopieren.'
+ }
+}
+// Kleine Zusatzfrage, während schon ein Fenster offen ist
+function frageEigen({title,text,input,ok}){
+ return new Promise(r=>{const d=el('dialog',null,'zusatz'),h=el('header'),b=el('section'),f=el('input'),z=el('div',null,'right'),ja=el('button',ok),nein=el('button','Abbrechen');h.append(el('b',title));for(const t of text.split('\n'))b.append(el('p',t));f.value=input;f.autocomplete='off'
+  const zu=v=>{d.onclose=null;d.close();d.remove();r(v)};ja.onclick=()=>zu(f.value);nein.onclick=()=>zu(null);d.onclose=()=>zu(null);f.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();zu(f.value)}};z.append(ja,' ',nein);b.append(f,z);d.append(h,b);document.body.append(d);d.showModal();f.focus()})
+}
 const dotted=t=>t.trim().replace(/\s+/g,'.').replace(/\.{2,}/g,'.')
 async function rename(tree){
  const rows=tree.selected(),d=rows[0]?.data;if(rows.length!==1)return rows.length?log('Zum Umbenennen nur einen Eintrag auswählen.'):0
@@ -639,7 +697,10 @@ async function rename(tree){
  if(!name||name===d.name)return
  if(await act('Umbenennen',jd((tree===downloads?'/downloadsV2':'/linkgrabberv2')+(rows[0].pkg?'/renamePackage':'/renameLink'),d.uuid,name))!==undefined){
   const weg=(tree===downloads?'/downloadsV2':'/linkgrabberv2')+(rows[0].pkg?'/renamePackage':'/renameLink'),id=d.uuid,alt=d.name
-  log('Umbenannt: '+name);merke('Umbenennen',()=>act('Umbenennen',jd(weg,id,alt)))
+  log('Umbenannt: '+name)
+  // Im Linksammler heißt der Ordner wie das Paket, also zieht er mit um
+  const ordner=tree===grabber&&rows[0].pkg?async(von,nach)=>{raw.gp=(await jd('/linkgrabberv2/queryPackages',GPACKQ))||raw.gp;const d=raw.gp.find(x=>x.uuid===id)?.saveTo||'';if(d.split('/').pop()===safe(von))await act('Ordner',jd('/linkgrabberv2/setDownloadDirectory',d.slice(0,d.lastIndexOf('/')+1)+safe(nach),[id]))}:async()=>0
+  await ordner(alt,name);merke('Umbenennen',async()=>{await act('Umbenennen',jd(weg,id,alt));await ordner(name,alt)})
  }
 }
 function menuParts(tree,base){
@@ -759,12 +820,7 @@ function askNow({title,text,input,secret,choices,pick,image,click,rows,area,ok='
   if(image){const i=el('img');i.src=image;i.className='captcha';if(click){i.style.cursor='crosshair';i.onclick=e=>{const r=i.getBoundingClientRect();point={x:Math.round((e.clientX-r.left)*i.naturalWidth/r.width),y:Math.round((e.clientY-r.top)*i.naturalHeight/r.height)};good()}};b.append(i)}
   if(choices){sel=el('select');for(const [v,t] of choices){const o=el('option',t);o.value=v;sel.append(o)};if(pick!=null)sel.value=pick;b.append(sel)}
   if(input!=null){field=el('input');if(secret)field.type='password';field.value=input;field.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();good()}};b.append(field)}
-  if(dots){
-   const c=el('input'),w=el('label',null,'dots');c.type='checkbox';let vorher=field.value;w.append(c,' Leerzeichen durch Punkte ersetzen');b.append(w)
-   const um=()=>{if(c.checked){vorher=field.value;field.value=dotted(field.value)}else field.value=vorher}
-   c.checked=!!settings.dots;if(c.checked)um();c.onchange=()=>{um();settings.dots=c.checked;saveSettings();field.focus()}
-   field.addEventListener('input',()=>{if(c.checked&&/\s/.test(field.value)){const at=field.selectionStart;field.value=field.value.replace(/\s/g,'.');field.setSelectionRange(at,at)}})
-  }
+  if(dots)umbenennFelder(b,field,file)
   const r=el('div',null,'right')
   if(!click){const y=el('button',ok);y.onclick=good;r.append(y,' ')}
   if(cancel){const n=el('button',cancel);n.onclick=()=>finish(null);r.append(n)};b.append(r)
@@ -1780,6 +1836,7 @@ function optionsPage(p){
  if(cat==='Allgemein'){
   const f=box('Allgemein');pickDir(f,'Download-Ordner',folder,'standard');tick(f,'Kopierte Links automatisch erkennen','clipboard',on=>{send('clipboard',{on:on?'1':'0'});log(on?'Kopierte Links werden ab jetzt erkannt.':'Kopierte Links werden nicht mehr beachtet.')});tick(f,'Neue Links sofort laden','autostart');tick(f,'DLC-Dateien im Download-Ordner von selbst übernehmen','schauDlc');tick(f,'Töne, wenn etwas fertig ist oder schiefgeht','toene')
   const k=box('Ordner nach Art');for(const [key,t] of KINDS)pickDir(k,t,settings[key],key);k.append(el('p','Gilt für alles Neue, auch für YouTube-Musik. Gemischte Pakete bleiben im Download-Ordner. Wohin entpackt wird, steht unter Entpacken.'))
+  const tm=box('Filmtitel mit TMDB'),tb=el('button',settings.tmdb?'Schlüssel ändern …':'Schlüssel eintragen …');tb.onclick=async()=>{if(await tmdbSchluessel()){log('TMDB-Schlüssel gespeichert.');show(9)}};tm.append(el('p',settings.tmdb?'✓ Eingerichtet. Beim Umbenennen „Abgleichen mit TMDB“ anhaken.':'Für „Abgleichen mit TMDB“ beim Umbenennen. Der Schlüssel ist kostenlos.'),tb,el('p','Dieses Produkt nutzt die TMDB-API, ist aber nicht von TMDB unterstützt oder zertifiziert.'))
   const u=box('Updates'),t=el('p',updateText());t.id='updtext';const b=el('button','Jetzt nachsehen');b.onclick=()=>checkUpdate(true);u.append(t,el('p','Updates kommen von selbst und leise, nie während eines Downloads.'),b)
  }
  if(cat==='YouTube'){const f=box('Was geholt wird');pick(f,'Einzelne Videos laden als','ytMode',[['video','Video'],['music','Musik'],['both','Beides']]);pick(f,'Playlists laden als','ytList',[['ask','Jedes Mal fragen'],['same','Wie einzelne Videos'],['video','Videos'],['music','Musik'],['both','Beides']]);pick(f,'Standard-Qualität','ytQuality',QUALITY.filter(q=>q[0]!=='audio'),()=>{for(const v of videos)if(v.stage==='grab'&&!v.quality)videoMeasure(v);merge()});pick(f,'Musikformat','ytAudio',[['mp3','MP3 (läuft überall)'],['m4a','M4A (beste Wahl für Apple)'],['opus','Opus (Original von YouTube)']]);tick(f,'Playlists durchnummerieren','ytNumber');tick(f,'Offizielle Musik: echte Tags und Cover suchen','ytTags',null,'Nur wenn der Kanal der Interpret selbst ist (auch „Interpret – Thema“) und der Titel sauber ist. Interpret, Titel, Album, Nummer, Jahr, Richtung und Cover von Deezer, Apple Music und MusicBrainz. Alle anderen Videos behalten ihren Namen.');tick(f,'Videos: Titel, Kanal und Vorschaubild in die Datei schreiben','ytCover');tick(f,'Untertitel mitnehmen','ytSubs');const lang=el('input');lang.value=settings.ytLang;lang.onchange=()=>{settings.ytLang=lang.value.replace(/\s/g,'')||'de,en';saveSettings()};f.append(optionRow('Sprachen der Untertitel',lang,'Kürzel mit Komma, zum Beispiel: de,tr,en'));const g=box('Laden');pick(g,'Gleichzeitige Videos','ytParallel',[1,2,3,4,5,6].map(n=>[n,n]),videoPump);pickDir(g,'Ordner für Videos',settings.ytFolder||settings.dirVideo||(folder?folder+'/YouTube':''),'ytFolder');g.append(optionRow('Ordner für Musik',el('span',settings.dirMusic||'Wie bei den Videos'),'Ändern unter Allgemein → Ordner nach Art'));const a=el('button',settings.youtube?'Angemeldet – Konto ansehen':'Anmelden …');a.onclick=()=>show(2);g.append(optionRow('YouTube-Konto',a))}
