@@ -1,0 +1,40 @@
+[3404:259:0101/171853.044958:WARNING:chrome_main_delegate.cc(750)] This is Chrome version 124.0.6367.207.1 (not a warning)
+[3404:259:0101/171854.123138:ERROR:keychain_password_mac.mm(102)] Keychain lookup failed: Error Domain=NSOSStatusErrorDomain Code=-25293 "errKCAuthFailed / errSecAuthFailed: / Authorization/Authentication failed." (-25293)
+[3404:259:0101/171854.164922:ERROR:chrome_browser_cloud_management_controller.cc(161)] Cloud management controller initialization aborted as CBCM is not enabled. Please use the `--enable-chrome-browser-cloud-management` command line flag to enable it if you are not using the official Google Chrome build.
+[3404:259:0101/171855.014006:WARNING:browser_management_service.cc(128)] EnterpriseLogoUrl fetch failed with error code -1 and MIME type 
+
+DevTools listening on ws://127.0.0.1:9333/devtools/browser/1ba63571-512a-4651-9c8f-e3b73de6b401
+[3404:80899:0101/171855.057578:ERROR:login_database_async_helper.cc(92)] Encryption is not available.
+[3404:70147:0101/171855.131256:ERROR:login_database_async_helper.cc(92)] Encryption is not available.
+2027-01-01 17:18:55.410 Chromium Helper[3478:14309] XPC error for connection com.apple.backupd.sandbox.xpc: Connection invalid
+2027-01-01 17:18:55.410 Chromium Helper[3478:14313] XPC error for connection com.apple.backupd.sandbox.xpc: Connection invalid
+2027-01-01 17:18:55.410 Chromium Helper[3478:14307] XPC error for connection com.apple.backupd.sandbox.xpc: Connection invalid
+2027-01-01 17:18:55.426 Chromium Helper[3478:14307] XPC error for connection com.apple.backupd.sandbox.xpc: Connection invalid
+2027-01-01 17:18:55.429 Chromium Helper[3478:14309] XPC error for connection com.apple.backupd.sandbox.xpc: Connection invalid
+2027-01-01 17:18:55.450 Chromium Helper[3478:14309] XPC error for connection com.apple.backupd.sandbox.xpc: Connection invalid
+2027-01-01 17:18:55.592 Chromium Helper[3478:14313] XPC error for connection com.apple.backupd.sandbox.xpc: Connection invalid
+2027-01-01 17:18:55.597 Chromium Helper[3478:14313] XPC error for connection com.apple.backupd.sandbox.xpc: Connection invalid
+2027-01-01 17:18:55.600 Chromium Helper[3478:14313] XPC error for connection com.apple.backupd.sandbox.xpc: Connection invalid
+2027-01-01 17:18:55.925 Chromium Helper[3478:14309] XPC error for connection com.apple.backupd.sandbox.xpc: Connection invalid
+2027-01-01 17:18:55.925 Chromium Helper[3478:14313] XPC error for connection com.apple.backupd.sandbox.xpc: Connection invalid
+2027-01-01 17:18:55.930 Chromium Helper[3478:14309] XPC error for connection com.apple.backupd.sandbox.xpc: Connection invalid
+2027-01-01 17:18:55.935 Chromium Helper[3478:14307] XPC error for connection com.apple.backupd.sandbox.xpc: Connection invalid
+2027-01-01 17:18:55.939 Chromium Helper[3478:14307] XPC error for connection com.apple.backupd.sandbox.xpc: Connection invalid
+2027-01-01 17:18:55.942 Chromium Helper[3478:14307] XPC error for connection com.apple.backupd.sandbox.xpc: Connection invalid
+2027-01-01 17:18:56.030 Chromium Helper[3478:14307] XPC error for connection com.apple.backupd.sandbox.xpc: Connection invalid
+2027-01-01 17:18:56.034 Chromium Helper[3478:14307] XPC error for connection com.apple.backupd.sandbox.xpc: Connection invalid
+2027-01-01 17:18:56.037 Chromium Helper[3478:14307] XPC error for connection com.apple.backupd.sandbox.xpc: Connection invalid
+2027-01-01 17:18:56.040 Chromium Helper[3478:14307] XPC error for connection com.apple.backupd.sandbox.xpc: Connection invalid
+2027-01-01 17:18:56.630 Chromium[3404:14402] AppShim: Connection received from pid 3494
+2027-01-01 17:18:56.652 Chromium[3404:14022] AppShim: Received OnShimConnected from pid 3494
+2027-01-01 17:18:56.788 Chromium[3404:14022] AppShim: Performing OnConnectedToHost for pid 3494
+[3404:259:0101/171904.570581:WARNING:controller_impl.cc(1191)] Background download complete, client: 6, completion type: 0, file size:5154
+[3404:259:0101/171904.604840:WARNING:controller_impl.cc(1191)] Background download complete, client: 6, completion type: 0, file size:265059
+[3404:259:0101/171904.916050:WARNING:controller_impl.cc(1191)] Background download complete, client: 6, completion type: 0, file size:883094
+[3404:259:0101/171905.086405:WARNING:controller_impl.cc(1191)] Background download complete, client: 6, completion type: 0, file size:45147
+[3404:259:0101/171905.254905:WARNING:controller_impl.cc(1191)] Background download complete, client: 6, completion type: 0, file size:2200227
+[3404:259:0101/171905.348839:WARNING:controller_impl.cc(1191)] Background download complete, client: 6, completion type: 0, file size:4680
+[3404:259:0101/171905.538331:WARNING:controller_impl.cc(1191)] Background download complete, client: 6, completion type: 0, file size:3844
+Created TensorFlow Lite XNNPACK delegate for CPU.
+[3404:259:0101/171905.780555:WARNING:controller_impl.cc(1191)] Background download complete, client: 6, completion type: 0, file size:7794
+[3404:259:0101/171905.809233:WARNING:controller_impl.cc(1191)] Background download complete, client: 6, completion type: 0, file size:2746896

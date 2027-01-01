@@ -1,0 +1,52 @@
+== seite: läuft Ziele:    "url": "chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/background.html",    "url": "https://easylist.to/", 
+/Users/runner/work/_temp/7e3b78b1-335b-400f-8a6c-8034a78ea025.sh: line 3:  2591 Killed: 9               $C/Contents/MacOS/Chromium --user-data-dir=/tmp/p$1 --no-first-run --no-default-browser-check --lang=de --enable-logging=stderr --remote-debugging-port=9333 $3 2> out/$1.err
+[2591:259:0101/171801.735487:WARNING:chrome_main_delegate.cc(750)] This is Chrome version 124.0.6367.207.1 (not a warning)
+[2591:259:0101/171804.561472:ERROR:chrome_browser_cloud_management_controller.cc(161)] Cloud management controller initialization aborted as CBCM is not enabled. Please use the `--enable-chrome-browser-cloud-management` command line flag to enable it if you are not using the official Google Chrome build.
+[2591:259:0101/171805.377281:WARNING:browser_management_service.cc(128)] EnterpriseLogoUrl fetch failed with error code -1 and MIME type 
+
+DevTools listening on ws://127.0.0.1:9333/devtools/browser/72030417-f755-4736-baf5-32451594d083
+2027-01-01 17:18:10.664 Chromium Hel== app: läuft Ziele:    "url": "chrome-extension://ejagpgelikdpmbdnmmkpkclaeddlhacd/index.html",    "url": "chrome-extension://ejagpgelikdpmbdnmmkpkclaeddlhacd/_generated_background_page.    "url": "chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/background.html", 
+deMule.app
+Icon
+/Users/runner/work/_temp/7e3b78b1-335b-400f-8a6c-8034a78ea025.sh: line 3:  3063 Killed: 9               $C/Contents/MacOS/Chromium --user-data-dir=/tmp/p$1 --no-first-run --no-default-browser-check --lang=de --enable-logging=stderr --remote-debugging-port=9333 $3 2> out/$1.err
+[3063:259:0101/171828.786045:WARNING:chrome_main_delegate.cc(750)] This is Chrome version 124.0.6367.207.1 (not a warning)
+[3063:259:0101/171829.861991:ERROR:chrome_browser_cloud_management_controller.cc(161)] Cloud management controller initialization aborted as CBCM is not enabled. Please use the `--enable-chrome-browser-cloud-management` command line flag to enable it if you are not using the official Google Chrome build.
+[3063:259:0101/171830.601795:WARNING:browser_management_service.cc(128)] EnterpriseLogoUrl fetch failed with error code -1 and MIME type 
+
+DevTools listening on ws://127.0.0.1:9333/devtools/browser/2fe7881c-543c-429f-a7e0-3af30e43bf28
+2027-01-01 17:18:30.999 Chromium Hel== name: läuft Ziele:    "url": "chrome-extension://ejagpgelikdpmbdnmmkpkclaeddlhacd/index.html",    "url": "chrome-extension://ejagpgelikdpmbdnmmkpkclaeddlhacd/_generated_background_page.    "url": "chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/background.html", 
+deMule 2.app
+deMule.app
+Icon
+/Users/runner/work/_temp/7e3b78b1-335b-400f-8a6c-8034a78ea025.sh: line 3:  3404 Killed: 9               $C/Contents/MacOS/Chromium --user-data-dir=/tmp/p$1 --no-first-run --no-default-browser-check --lang=de --enable-logging=stderr --remote-debugging-port=9333 $3 2> out/$1.err
+[3404:259:0101/171853.044958:WARNING:chrome_main_delegate.cc(750)] This is Chrome version 124.0.6367.207.1 (not a warning)
+[3404:259:0101/171854.123138:ERROR:keychain_password_mac.mm(102)] Keychain lookup failed: Error Domain=NSOSStatusErrorDomain Code=-25293 "errKCAuthFailed / errSecAuthFailed: / Authorization/Authentication failed." (-25293)
+[3404:259:0101/171854.164922:ERROR:chrome_browser_cloud_management_controller.cc(161)] Cloud management controller initialization aborted as CBCM is not enabled. Please use the `--enable-chrome-browser-cloud-management` command line flag to enable it if you are not using the official Google Chrome build.
+[3404:259:0101/171855.014006:WARNING:browser_man/Users/runner/work/_temp/7e3b78b1-335b-400f-8a6c-8034a78ea025.sh: line 3:  3739 Trace/BPT trap: 5       $C/Contents/MacOS/Chromium --user-data-dir=/tmp/p$1 --no-first-run --no-default-browser-check --lang=de --enable-logging=stderr --remote-debugging-port=9333 $3 2> out/$1.err
+== ui: beendet 133 Ziele: 
+deMule 2.app
+deMule.app
+Icon
+[0101/171911.013979:ERROR:icu_util.cc(176)] icudtl.dat not found in bundle
+[0101/171911.015581:ERROR:icu_util.cc(223)] Invalid file descriptor to ICU data received.
+/Users/runner/work/_temp/7e3b78b1-335b-400f-8a6c-8034a78ea025.sh: line 3:  4248 Trace/BPT trap: 5       $C/Contents/MacOS/Chromium --user-data-dir=/tmp/p$1 --no-first-run --no-default-browser-check --lang=de --enable-logging=stderr --remote-debugging-port=9333 $3 2> out/$1.err
+== beides: beendet 133 Ziele: 
+deMule 2.app
+deMule.app
+Icon
+[0101/171939.576155:ERROR:icu_util.cc(176)] icudtl.dat not found in bundle
+[0101/171939.577908:ERROR:icu_util.cc(223)] Invalid file descriptor to ICU data received.
+/Users/runner/work/_temp/7e3b78b1-335b-400f-8a6c-8034a78ea025.sh: line 3:  5038 Trace/BPT trap: 5       $C/Contents/MacOS/Chromium --user-data-dir=/tmp/p$1 --no-first-run --no-default-browser-check --lang=de --enable-logging=stderr --remote-debugging-port=9333 $3 2> out/$1.err
+== beidessign: beendet 133 Ziele: 
+deMule 2.app
+deMule.app
+Icon
+[0101/172030.855810:ERROR:icu_util.cc(176)] icudtl.dat not found in bundle
+[0101/172030.857607:ERROR:icu_util.cc(223)] Invalid file descriptor to ICU data received.
+/Users/runner/work/_temp/7e3b78b1-335b-400f-8a6c-8034a78ea025.sh: line 3:  5480 Trace/BPT trap: 5       $C/Contents/MacOS/Chromium --user-data-dir=/tmp/p$1 --no-first-run --no-default-browser-check --lang=de --enable-logging=stderr --remote-debugging-port=9333 $3 2> out/$1.err
+== uiseite: beendet 133 Ziele: 
+deMule 2.app
+deMule.app
+Icon
+[0101/172050.872783:ERROR:icu_util.cc(176)] icudtl.dat not found in bundle
+[0101/172050.875467:ERROR:icu_util.cc(223)] Invalid file descriptor to ICU data received.

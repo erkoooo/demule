@@ -1,0 +1,2 @@
+[0101/171939.576155:ERROR:icu_util.cc(176)] icudtl.dat not found in bundle
+[0101/171939.577908:ERROR:icu_util.cc(223)] Invalid file descriptor to ICU data received.
