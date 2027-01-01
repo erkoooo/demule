@@ -1,0 +1,20 @@
+alt/deMule.app/Contents/Resources/uBlock0.chromium
+Listen 8 Gegenmittel 154 49 Filecrypt-Skripte 6 Größe 8178 KB
+(node:3029) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/runner/work/demule/demule/alt/deMule.app/Contents/Resources/uBlock0.chromium/js/resources/scriptlets.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /Users/runner/work/demule/demule/alt/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+220K	alt/deMule.app/Contents/Resources/cacert.pem
+260K	alt/deMule.app/Contents/Resources/electron.asar
+308K	alt/deMule.app/Contents/Resources/logo.png
+588K	alt/deMule.app/Contents/Resources/app
+2.9M	alt/deMule.app/Contents/Resources/yt-dlp
+9.8M	alt/deMule.app/Contents/Resources/fenster
+ 16M	alt/deMule.app/Contents/Resources/uBlock0.chromium
+ 34M	alt/deMule.app/Contents/Resources/python
+ 47M	alt/deMule.app/Contents/Resources/java
+ 48M	alt/deMule.app/Contents/Resources/werkzeuge
+565M	alt/deMule.app/Contents/Resources/Chromium.app
+848M	alt/deMule.app
+SDK 209574 Programme 152
+OK alles läuft laut 10.9-SDK

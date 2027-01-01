@@ -1,0 +1,341 @@
+/Users/runner/work/demule/demule/alt/test.app/Contents/Resources/Chromium.app: replacing existing signature
+openjdk version "11.0.15" 2022-04-19 LTS
+2026.12.12
+QuickJS läuft 2
+[debug] Python 3.11.9 (CPython x86_64 64bit) - macOS-15.8.3-x86_64-i386-64bit (OpenSSL 3.0.13 30 Jan 2024)
+[debug] exe versions: none
+[debug] Optional libraries: certifi-2026.11.20, mutagen-1.48.1, requests-2.34.2, sqlite3-3.45.1, urllib3-2.8.1, yt_dlp_ejs-0.9.0
+[debug] JS runtimes: quickjs-ng-0.19.0
+ERROR: [youtube] dHbqvXZoWeM: Sign in to confirm you’re not a bot. This helps protect our community. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies. Also see  https://git
+Electron 4.2.12: GPU-Prozess abgestürzt~geladen~
+mavericks/test.sh: line 16:  8807 Killed: 9               "alt/e$v/Electron.app/Contents/MacOS/Electron" "$R/app" > out/probe-$v.log 2>&1
+OK Fenster: startet mit eingebautem Browser
+OK Fenster: Werbeblocker
+FEHLER Fenster: Seite im Fenster
+FEHLER Fenster: weiter [{"id":"1","title":"","url":"http://127.0.0.1:8123/web","loading":true,"back":false,"forward":false}]
+OK Fenster: kein zweites Fenster [('webview', 'http://127.0.0.1:8123/web'), ('app', 'chrome-extension://ejagpgelikdpmbdnmmkpkclaeddlhacd/index.ht'), ('background_page', 'chrome-extension://ejagpgelikdpmbdnmmkpkclaeddlhacd/_generat'), ('background_page', 'chrome-extension://nkeimhogjdpnpccoofpliimaahmaaome/backgrou')]
+OK Fenster: Motor verbunden
+34) "Electron" ASN:0x0-0x3a03a: 
+    bundleID="com.github.Electron"
+    bundle path="/Users/runner/work/demule/demule/alt/e4.2.12/Electron.app"
+    executable path="/Users/runner/work/demule/demule/alt/e4.2.12/Electron.app/Contents/MacOS/Electron"
+35) "deMule" ASN:0x0-0x3b03b: (in front) 
+    bundleID="org.chromium.Chromium"
+    bundle path="/Users/runner/work/demule/demule/alt/test.app/Contents/Resources/Chromium.app"
+    executable path="/Users/runner/work/demule/demule/alt/test.app/Contents/Resources/Chromium.app/Contents/MacOS/Chromium"
+    parentASN="Electron" ASN:0x0-0x3a03a:  (inferred)
+36) "deMule" ASN:0x0-0x3d03d: 
+Chromium Apps.localized
+
+OK Fenster: läuft ausgeblendet weiter [-16000,-16000]
+OK Fenster: wieder da
+(Chromium)
+(Chromium Helper )
+(Chromium Helper)
+(Chromium Helper)
+Chromium 124.0.6367.207.1 
+== Phase 1 nach 381 s
+GPU-Prozess abgestürzt
+geladen
+OK Motor bereit 9 s
+OK Linksammler [["Mein.Film",2],["Anderer.Film",1],["Noch.Einer",1]]
+BILD linksammler
+OK Priorität 
+OK nach oben 
+OK Ordner nach Art ["/Users/runner/Downloads/demule/Videos/Noch.Einer","/Users/runner/Downloads/demule/Mein.Film","/Users/runner/Downloads/demule/Anderer.Film"]
+OK läuft RUNNING
+OK Auswahl pausiert, Rest läuft [["Noch.Einer.mkv",true,true,3000000],["Mein.Film.part1.rar",false,false,3000000],["Mein.Film.part2.rar",true,true,3200000],["Anderer.Film.rar",true,true,100000]]
+OK Auswahl fortgesetzt [["Noch.Einer.mkv",true,true,3000000,"Download"],["Mein.Film.part1.rar",false,false,3000000,null],["Mein.Film.part2.rar",true,true,3200000,"Download"],["Anderer.Film.rar",true,true,100000,"Download"]]
+OK Stopp STOPPING
+OK entfernt, versteckt 
+OK bleibt weg 
+OK zurückgeholt [3000000,3000000]
+OK Name zurück 
+OK Bremse an 
+OK gebremst ["–","200 KB/s","Bremse  ↓ 200 KB/s"]
+OK 2. Klick hält an STOPPING
+OK 3. Klick lädt normal 
+OK Limit wieder wie vorher 
+OK freier Platz [{"frei":107423993856,"platte":"/System/Volumes/Data"},{"frei":107423993856,"platte":"/"}]
+OK Platz-Meldung Der Stall ist zu klein: Es fehlen 838090.31 GB.Der Esel muss noch 838190.36 GB holen, auf deinem Mac sind nur 100.05 GB frei. Platz machen oder einen anderen Ordner wählen.Ordner zeigen×
+BILD platz
+OK Suche 1
+BILD suche
+OK Suche zu 
+OK entfernt 
+OK Einstellungen 12
+OK gespeichert 
+BILD entpacken
+OK Passwortliste ["eins","zwei"]
+Suche: 13 Treffer
+BILD optionen
+Enums [["IfFileExistsAction",[["OVERWRITE_FILE","Datei überschreiben"],["SKIP_FILE","Datei überspringen"],["AUTO_RENAME","neue Datei automatisch umbenennen"],["ASK_FOR_EACH_FILE","Nachfragen"]]],["AutoStartDownloadOption",[["ALWAYS",null],["ONLY_IF_EXIT_WITH_RUNNING_DOWNLOADS",null],["NEVER",null]]],["CleanupAfterDownloadAction",[["CLEANUP_IMMEDIATELY",null],["CLEANUP_ONCE_AT_STARTUP",null],["CLEANUP_AFTER_PACKAGE_HAS_FINISHED",null],["NEVER",null]]],["IfFileExistsAction",[["OVERWRITE_FILE","Datei überschreiben"],["SKIP_FILE","Datei überspringen"],["AUTO_RENAME","neue Datei automatisch umbenennen"],["ASK_FOR_EACH_FILE","Nachfragen"]]]]
+OK Konto geprüft [["deepbrid.com","Der API-Key wurde nicht angenommen."]]
+BILD konten
+OK Werbeblocker geladen Werbeblocker ist scharf (uBlock Origin).
+Frage: Deepbrid: The login type has changed From now on you need an API key to use your deepbrid account in JDownloader.You can find it here: deepbrid.com/devicesOk Abbrechen
+OK Browser /ergebnis?script=durch&ad=block
+FEHLER Werbeskript blockiert 
+FEHLER Werbefläche weg Werbeblocker ist scharf (uBlock Origin).
+OK Popup gesperrt 1
+OK CNL im Browser 
+OK DLC im Browser 
+BILD browser
+OK Skripte eingeschaltet, leiser Neustart 21 s
+OK Motor wieder da 
+OK Auslöser ["ON_ARCHIVE_EXTRACTED","ON_PACKAGE_FINISHED","ON_DOWNLOAD_CONTROLLER_START","ON_DOWNLOAD_CONTROLLER_STOPPED","ON_NEW_FILE","ON_NEW_LINK","ON_NEW_CRAWLER_JOB","ON_JDOWNLOADER_STARTED","INTERVAL","NONE"]
+Skript im Motor [{"eventTrigger":"ON_ARCHIVE_EXTRACTED","eventTriggerSettings":{},"id":77,"name":"Test","script":"writeFile(\"/Users/runner/Downloads/demule/skript.txt\",\"lief \"+archive.getName(),false);","enabled":true}] true
+SubPath vorher %PACKAGENAME%
+OK entpackt, Ordner gemerkt [["Mein.Release.2026.German.1080p","/Users/runner/Downloads/demule/Mein.Release.2026.German.1080p/Mein.Release.2026.German.1080p",["Mein.Release.2026.German.1080p"]]]
+Frage: Berechtigungen für Ereignis-Skripter benötigt! Das Ereignis 'Test' benötigt Berechtigungen für den Auslöser 'Archiventpacken beendet'.Das Skript versuchtcreate a local file and write to it.Möchtest Du das zulassen? We
+Dialoge [] false Berechtigungen für Ereignis-Skripter benötigt! []
+Dialoge danach [1798842140812] false
+BILD shared
+Frage: Archivpasswort benötigt! Mein.FilmUm das Archiv zu entpacken, wird ein Passwort benötigt!Ok Abbrechen
+OK RAR entpackt [["Mein.Release.2026.German.1080p","/Users/runner/Downloads/demule/Mein.Release.2026.German.1080p/Mein.Release.2026.German.1080p",["Mein.Release.2026.German.1080p"]],["Mein.Film",null,null],["Anderer.Film",null,null],["Echtes.RAR.Probe","/Users/runner/Downloads/demule/Echtes.RAR.Probe",["esel.mkv"]]]
+OK Fertig-Meldung „Echtes.RAR.Probe“ ist fertig und ausgepackt.Der Esel hat geliefert und steht jetzt im Flur. Karotte wäre nett.Öffnen×
+Frage: Berechtigungen für Ereignis-Skripter benötigt! Das Ereignis 'Test' benötigt Berechtigungen für den Auslöser 'Archiventpacken beendet'.Das Skript versuchtcreate a local file and write to it.Möchtest Du das zulassen? We
+BILD fertig
+Frage: An Error Occured:ID=77|Name=Test|Trigger=ON_ARCHIVE_EXTRACTED Wrapped org.jdownloader.extensions.eventscripter.EnvironmentException: Line 1java.lang.IllegalArgumentException: File already exists: /Users/runner/Downloads/demule/skrip
+OK Schon geladen „Echtes.RAR.Probe“ hattest du schon heute um 22:22.Der Esel schleppt es nochmal, wenn du es startest. Nötig ist es vielleicht nicht.Ordner öffnen×
+OK Nach dem letzten Download ["STOPPED_STATE",[["Mein.Film.part1.rar","done"],["Mein.Film.part2.rar","done"],["Anderer.Film.rar","done"],["Mein.Release.2026.German.1080p.zip","done"],["Echtes.RAR.Probe.rar","done"]]]
+OK Schlafen abgebrochen 
+OK Ordner im Blick 4
+OK Mini-Esel [270,68]
+BILD mini
+OK wieder groß [1024,738]
+BILD allgemein
+BILD weg
+OK läuft ausgeblendet weiter 14
+OK wieder da visible
+Archiv vorher [{"archiveId":"0b99910ef832ffdc9a6b4f7c6052a337ee139b3b23c3ac85f07eb119953af35e","archiveName":"Zweites.RAR.Probe","controllerId":-1,"controllerStatus":"NA","states":{"Zweites.RAR.Probe.rar":"INCOMPLETE"},"type":"RAR_SINGLE","settings":{"passwords":[],"archiveId":"0b99910ef832ffdc9a6b4f7c6052a337ee139b3b23c3ac85f07eb119953af35e"}}]
+OK Knopf da 
+OK Ziel gemerkt [{"archiveId":"0b99910ef832ffdc9a6b4f7c6052a337ee139b3b23c3ac85f07eb119953af35e","archiveName":"Zweites.RAR.Probe","controllerId":-1,"controllerStatus":"NA","states":{"Zweites.RAR.Probe.rar":"INCOMPLETE"},"type":"RAR_SINGLE","settings":{"extractPath":"/Users/runner/Downloads/demule/Ziel","passwords":[],"autoExtract":true,"archiveId":"0b99910ef832ffdc9a6b4f7c6052a337ee139b3b23c3ac85f07eb119953af35e"}}]
+BILD auspack
+OK dorthin entpackt [["/Users/runner/Downloads/demule/Ziel",["esel.mkv"]]]
+OK nochmal woanders [["/Users/runner/Downloads/demule/Ziel2",["esel.mkv"]]]
+OK nicht entpacken 
+OK wie immer [{"archiveId":"0b99910ef832ffdc9a6b4f7c6052a337ee139b3b23c3ac85f07eb119953af35e","archiveName":"Zweites.RAR.Probe","controllerId":-1,"controllerStatus":"NA","states":{"Zweites.RAR.Probe.rar":"COMPLETE"},"type":"RAR_SINGLE","settings":{"extractPath":"/Users/runner/Downloads/demule/Zweites.RAR.Probe/Zweites.RAR.Probe","passwords":[],"autoExtract":true,"archiveId":"0b99910ef832ffdc9a6b4f7c6052a337ee139b3b23c3ac85f07eb119953af35e"}}]
+Frage: Paket umbenennen  Leerzeichen durch Punkte ersetzen Punkte durch Leerzeichen ersetzen Filmtitel erkennen: Jahr in Klammern, alles danach weg Abgleichen mit TMDBUmbenennen Abbrechen
+OK Jahr erkannt Film X (1999)
+OK TMDB meldet falschen Schlüssel {"fehler":"TMDB antwortet nicht. Internet und Schlüssel prüfen (Options → Allgemein)."}
+BILD umbenennen
+BILD esel
+TAG Şımarık => ["Tarkan – Şımarık (Ölürüm Sana, 1997), Pop",1,"Cover","Deezer"]
+OK MP3 geschrieben /Users/runner/Downloads/demule/Tarkan - Şımarık.mp3
+OK Tag-Editor ["Şımarık","Tarkan","Ölürüm Sana","Tarkan","1/11","1997","Pop"]
+BILD tags
+OK von Hand geändert Türk Pop
+OK Cover bleibt 
+OK Mehrere Tags gelesen 
+BILD mehrere
+OK Mehrere gespeichert {"/Users/runner/Downloads/demule/eins.mp3":{"title":"Lied Eins","artist":"Neuer Interpret","album":"Gemeinsames Album","track":"1/2","encoder":"Lavf61.7.100","length":3.030204},"/Users/runner/Downloads/demule/zwei.mp3":{"title":"Lied Zwei","artist":"Neuer Interpret","album":"Gemeinsames Album","track":"2/2","encoder":"Lavf61.7.100","length":3.030204}}
+TAG Du hast => ["Rammstein – Du hast (Sehnsucht, 1997), Metal",5,"Cover","Deezer"]
+TAG Blinding Lights => ["The Weeknd – Blinding Lights (After Hours, 2019), R&B",9,"Cover","Deezer"]
+TAG Firuze => ["Sezen Aksu – Firuze (Firuze, 1982), Pop",1,"Cover","Deezer"]
+TAG Take on Me => ["a-ha – Take on Me (Hunting High and Low, 1984), Pop",1,"Cover","Deezer"]
+TAG Nilüfer => ["Müslüm Gürses – Nilüfer (Aşk Tesadüfleri Sever (Mucize ve Buluşma), 2006), Arabeske",5,"Cover","Deezer"]
+TAG Roller => ["Apache 207 – Roller (Roller, 2019), Rap/Hip Hop",1,"Cover","Deezer"]
+TAG Bohemian Rhapsody => ["Queen – Bohemian Rhapsody (A Night At The Opera (Deluxe Edition), 1975), Rock",11,"Cover","Deezer"]
+TAG Urlaub Strandlied Nummer Acht => ["kein sicherer Treffer",[["Was ist Was","Mit Luxusschiffen über den Atlantik",0],["Was ist Was","Expedition Tauchboot",0]]]
+OK Klassiker unangetastet 
+YouTube: [["LAKEY INSPIRED - By The Pool",null,null,null,0]] ["YouTube-Werkzeug leise aktualisiert (2026.12.12).","YouTube-Link wird geprüft …","YouTube: „LAKEY INSPIRED - By The Pool“ gefunden."]
+OK DLC ["sample.rar","nav_logo242.png","ic_wahlberg_product_core_48.png8.png","googlelogo_color_120x44dp.png"]
+Dialogtyp {"in":{"dontshowagainselected":"boolean","closereason":"class org.appwork.uio.CloseReason","text":"class java.lang.String"},"out":{"defaultmessage":"class java.lang.String","archivelinkids":"class org.jdownloader.extensions.extraction.ArchiveLinkStructure","okbuttontext":"class java.lang.String","archivename":"class java.lang.String","flags":"int","cancelbuttontext":"class java.lang.String","message":"class java.lang.String","title":"class java.lang.String","timeout":"int"}}
+Meldungen:
+deMule v0.9.2. Der Esel ist zurück!
+Der Motor wird einmalig geladen (JDownloader). Das dauert kurz.
+Werbeblocker ist scharf.
+Der Motor startet …
+Update wird eingespielt, der Motor startet neu …
+Der Motor startet …
+Popup von popup.test verscheucht.
+Werbeblocker aufgefrischt.
+YouTube-Werkzeug leise aktualisiert (2026.12.12).
+Der Esel ist bereit.
+Noch kein Konto. Unter Servers Deepbrid oder LinkSnappy eintragen.
+Gestern hatte der Esel frei, heute wartet nichts.
+deMule v0.9.2. Der Esel ist zurück!
+Werbeblocker ist scharf (uBlock Origin).
+Der Motor startet …
+Der Esel ist bereit.
+Noch kein Konto. Unter Servers Deepbrid oder LinkSnappy eintragen.
+Links werden geprüft …
+Gestern hatte der Esel frei, heute wartet nichts.
+4 neue Links im Linksammler.
+Der Esel sortiert die Pakete nach Größe. Oder nach Geruch.
+„Noch.Einer“ kommt nach /Users/runner/Downloads/demule/Videos/Noch.Einer
+4 Links in die Downloads übernommen.
+Downloads laufen. Der Esel legt los.
+Mein.Film.part1.rar – Pausiert bei 18 %
+Downloads laufen. Der Esel legt los.
+Noch.Einer.mkv – Lädt weiter ab 2.86 MB
+Mein.Film.part2.rar – Lädt weiter ab 3.05 MB
+Anderer.Film.rar – Lädt weiter ab 98 KB
+1 Datei entfernt. ⌘Z holt sie zurück.
+Downloads angehalten.
+Rückgängig gemacht: 1 Eintrag entfernen.
+Rückgängig gemacht: Umbenennen.
+Downloads laufen. Der Esel legt los.
+Noch.Einer.mkv – Lädt weiter ab 3.24 MB
+Mein.Film.part1.rar – Lädt weiter ab 2.96 MB
+Mein.Film.part2.rar – Lädt weiter ab 3.53 MB
+Auf die Bremse getreten: Der Esel trabt nur noch mit höchstens 200 KB/s. Nochmal klicken hält an.
+Angehalten. Der nächste Klick auf „Disconnect“ lädt wieder normal.
+Downloads angehalten.
+Bremse gelöst. Der Esel rennt wieder mit voller Kraft.
+Downloads laufen. Der Esel legt los.
+Noch.Einer.mkv – Lädt weiter ab 5.84 MB
+Mein.Film.part1.rar – Lädt weiter ab 5.55 MB
+Mein.Film.part2.rar – Lädt weiter ab 6.22 MB
+Der Stall ist zu klein: Es fehlen 838090.31 GB. Der Esel muss noch 838190.36 GB holen, auf deinem Mac sind nur 100.05 GB frei. Platz machen oder einen anderen Ordner wählen.
+Downloads angehalten.
+1 Datei entfernt. ⌘Z holt sie zurück.
+Einstellung gespeichert: Gleichzeitige Downloads
+Einstellung gespeichert: Passwortliste (eins pro Zeile)
+Konto deepbrid.com wird geprüft …
+Konto deepbrid.com: Der API-Key wurde nicht angenommen.
+Deepbrid: The login type has changed
+Der Browser startet …
+2 neue Links im Linksammler.
+Neue Ladung im Stall.
+behaelter.dlc wird geöffnet …
+sample.rar – Offline, die Datei gibt es nicht mehr.
+4 neue Links im Linksammler.
+Warteschlange steht.
+Skripte sind eingeschaltet.
+Skript gespeichert.
+Links werden geprüft …
+1 Link in die Downloads übernommen.
+Downloads laufen. Der Esel legt los.
+Mein.Film.part1.rar – Lädt weiter ab 5.65 MB
+I-aah! Da geht was.
+Mein.Film.part2.rar – Lädt weiter ab 6.41 MB
+Anderer.Film.rar – Lädt weiter ab 391 KB
+1 neuer Link im Linksammler.
+Mein.Release.2026.German.1080p.zip – Fertig geladen (1.91 MB)
+Mein.Release.2026.German.1080p.zip – Entpacken OK
+Paket „Mein.Release.2026.German.1080p“ ist komplett: 1 Datei, 1.91 MB, nach 6 s.
+„Mein.Release.2026.German.1080p“ entpackt nach /Users/runner/Downloads/demule/Mein.Release.2026.German.1080p/Mein.Release.2026.German.1080p
+Der Esel war schneller als die Waschmaschine.
+Berechtigungen für Ereignis-Skripter benötigt!
+Mein.Film.part2.rar – Fertig geladen (15.26 MB)
+Mein.Film.part1.rar – Starte...
+Mein.Film.part1.rar – Fertig geladen (15.26 MB)
+Paket „Mein.Film“ ist komplett: 2 Dateien, 30.52 MB, nach 3 min 3 s.
+Archivpasswort benötigt! (Mein.Film)
+Mein.Film.part1.rar – Entpackungsfehler
+→ Das Paket geht nicht auf. Oft fehlt ein Teil oder das Passwort. Erst prüfen, ob alle Parts fertig sind.
+Mein.Film.part2.rar – Entpackungsfehler
+→ Das Paket geht nicht auf. Oft fehlt ein Teil oder das Passwort. Erst prüfen, ob alle Parts fertig sind.
+Links werden geprüft …
+1 Link in die Downloads übernommen.
+1 neuer Link im Linksammler.
+Anderer.Film.rar – Fertig geladen (15.26 MB)
+Echtes.RAR.Probe.rar – Fertig geladen (1.43 MB)
+Echtes.RAR.Probe.rar – Entpacken OK
+Alles geladen. Der Esel macht Pause.
+Paket „Anderer.Film“ ist komplett: 1 Datei, 15.26 MB, nach 3 min 9 s.
+Paket „Echtes.RAR.Probe“ ist komplett: 1 Datei, 1.43 MB, nach 3 s.
+„Echtes.RAR.Probe“ entpackt nach /Users/runner/Downloads/demule/Echtes.RAR.Probe
+Der Esel hat geliefert und steht jetzt im Flur. Karotte wäre nett.
+Berechtigungen für Ereignis-Skripter benötigt!
+An Error Occured:ID=77|Name=Test|Trigger=ON_ARCHIVE_EXTRACTED
+Links werden geprüft …
+Downloads angehalten.
+1 neuer Link im Linksammler.
+„Echtes.RAR.Probe“ hattest du schon heute um 22:22. Der Esel schleppt es nochmal, wenn du es startest. Nötig ist es vielleicht nicht.
+Nach dem letzten Download legt der Esel den Mac schlafen.
+Pünktlich wie die Bahn. Also, pünktlicher.
+Auftrag erledigt. Der Esel verlangt Heu, und zwar das gute.
+Abgebrochen. Der Mac bleibt an.
+Der Esel hat „blick.dlc“ im Download-Ordner gefunden.
+blick.dlc wird geöffnet …
+sample.rar – Offline, die Datei gibt es nicht mehr.
+Gestern hatte der Esel frei, heute wartet nichts.
+4 neue Links im Linksammler.
+Der Esel sortiert die Pakete nach Größe. Oder nach Geruch.
+Links werden geprüft …
+1 Link in die Downloads übernommen.
+Downloads laufen. Der Esel legt los.
+„Zweites.RAR.Probe“ wird entpackt nach ~/Downloads/demule/Ziel.
+1 neuer Link im Linksammler.
+Zweites.RAR.Probe.rar – Fertig geladen (1.43 MB)
+Zweites.RAR.Probe.rar – Entpacken OK
+Alles geladen. Der Esel macht Pause.
+Paket „Zweites.RAR.Probe“ ist komplett: 1 Datei, 1.43 MB, nach 2 s.
+„Zweites.RAR.Probe“ entpackt nach /Users/runner/Downloads/demule/Ziel
+Der Esel schwört, er hat nicht reingeguckt. Er fand es aber gut.
+„Zweites.RAR.Probe“ wird entpackt nach ~/Downloads/demule/Ziel2.
+„Zweites.RAR.Probe“ entpackt nach /Users/runner/Downloads/demule/Ziel2
+„Zweites.RAR.Probe“ wird nicht entpackt.
+Abgeliefert, ohne Kratzer und fast ohne Eselshaare.
+Downloads angehalten.
+Tags geschrieben: Tarkan - Şımarık.mp3
+Tarkan - Şımarık.mp3 – Fertig geladen (532 KB)
+Alles geladen. Der Esel macht Pause.
+Paket „Tarkan - Şımarık“ ist komplett: 1 Datei, 532 KB.
+Der Esel war schneller als die Waschmaschine.
+Tags gespeichert: Tarkan - Şımarık.mp3
+2 von 2 Liedern gespeichert.
+YouTube-Link wird geprüft …
+YouTube: „LAKEY INSPIRED - By The Pool“ gefunden.
+test.dlc wird geöffnet …
+1 neuer Link im Linksammler.
+Der Esel schnuppert an den neuen Links.
+sample.rar – Offline, die Datei gibt es nicht mehr.
+Downloads laufen. Der Esel legt los.
+4 neue Links im Linksammler.
+Downloads angehalten.
+OK Motor beendet
+OK Browser beendet
+== Phase 2 nach 21 s
+GPU-Prozess abgestürzt
+geladen
+OK Motor bereit 8 s
+OK Liste nach Neustart noch da [["Mein.Film.part1.rar",16000000,true],["Mein.Film.part2.rar",16000000,true],["Anderer.Film.rar",16000000,true],["Mein.Release.2026.German.1080p.zip",2000210,true],["Echtes.RAR.Probe.rar",1500067,true],["Zweites.RAR.Probe.rar",1500067,true]]
+OK weitergeladen [["Mein.Film.part1.rar","Entpackungsfehler"],["Mein.Film.part2.rar","Entpackungsfehler"],["Anderer.Film.rar","Fertiggestellt"],["Mein.Release.2026.German.1080p.zip","Entpacken OK"],["Echtes.RAR.Probe.rar","Entpacken OK"],["Zweites.RAR.Probe.rar","Entpacken OK"]]
+BILD transfers
+OK aufgeräumt 
+OK Motor beendet
+OK Browser beendet
+OK Mein.Film/Mein.Film.part1.rar vollständig
+OK Anderer.Film/Anderer.Film.rar vollständig
+/Users/runner/Downloads/demule
+/Users/runner/Downloads/demule/Anderer.Film
+/Users/runner/Downloads/demule/Anderer.Film/Anderer.Film.rar
+/Users/runner/Downloads/demule/Echtes.RAR.Probe
+/Users/runner/Downloads/demule/Echtes.RAR.Probe/esel.mkv
+/Users/runner/Downloads/demule/Echtes.RAR.Probe/Echtes.RAR.Probe.rar
+/Users/runner/Downloads/demule/Tarkan - Şımarık.mp3
+/Users/runner/Downloads/demule/Ziel
+/Users/runner/Downloads/demule/Ziel/esel.mkv
+/Users/runner/Downloads/demule/Mein.Release.2026.German.1080p
+/Users/runner/Downloads/demule/Mein.Release.2026.German.1080p/Mein.Release.2026.German.1080p
+/Users/runner/Downloads/demule/Mein.Release.2026.German.1080p/Mein.Release.2026.German.1080p/info.nfo
+/Users/runner/Downloads/demule/Mein.Release.2026.German.1080p/Mein.Release.2026.German.1080p/film.mkv
+/Users/runner/Downloads/demule/Mein.Release.2026.German.1080p/Mein.Release.2026.German.1080p.zip
+/Users/runner/Downloads/demule/Zweites.RAR.Probe
+/Users/runner/Downloads/demule/Zweites.RAR.Probe/Zweites.RAR.Probe.rar
+/Users/runner/Downloads/demule/blick.dlc
+/Users/runner/Downloads/demule/Mein.Film
+/Users/runner/Downloads/demule/Mein.Film/Mein.Film.part1.rar
+/Users/runner/Downloads/demule/Mein.Film/Mein.Film.part2.rar
+/Users/runner/Downloads/demule/Videos
+/Users/runner/Downloads/demule/Videos/Noch.Einer
+/Users/runner/Downloads/demule/Videos/Noch.Einer/Noch.Einer.mkv.part
+/Users/runner/Downloads/demule/Ziel2
+/Users/runner/Downloads/demule/Ziel2/esel.mkv
+/Users/runner/Downloads/demule/zwei.mp3
+/Users/runner/Downloads/demule/eins.mp3
+/Users/runner/Downloads/demule/skript.txt
+Entpacker des Motors
+/Users/runner/Library/Application Support/demule/motor/licenses/sevenzipjbindings.jar.info
+/Users/runner/Library/Application Support/demule/motor/libs/sevenzipjbindingMac.jar
+/Users/runner/Library/Application Support/demule/motor/libs/sevenzipjbinding.jar
+/Users/runner/Library/Application Support/demule/motor/tmp/7zip
+/Users/runner/Library/Application Support/demule/motor/tmp/7zip/SevenZipJBinding-EdQvo5gwkBzc
+SDK 209574 Programme 2
+  ! Mac-x86_64/lib7-Zip-JBinding.dylib ab ['10.10'] Bibliotheken [] Funktionen 0 []
+  kein x86_64 Mac-arm64/lib7-Zip-JBinding.dylib
+1 auffällig

@@ -1,0 +1,14 @@
+[9063:259:0101/221726.774503:WARNING:chrome_main_delegate.cc(750)] This is Chrome version 124.0.6367.207.1 (not a warning)
+[9063:259:0101/221728.035531:ERROR:chrome_browser_cloud_management_controller.cc(161)] Cloud management controller initialization aborted as CBCM is not enabled. Please use the `--enable-chrome-browser-cloud-management` command line flag to enable it if you are not using the official Google Chrome build.
+[9063:259:0101/221728.700227:WARNING:browser_management_service.cc(128)] EnterpriseLogoUrl fetch failed with error code -1 and MIME type 
+[9063:259:0101/221738.788520:WARNING:controller_impl.cc(1191)] Background download complete, client: 6, completion type: 0, file size:265059
+[9063:259:0101/221738.800373:WARNING:controller_impl.cc(1191)] Background download complete, client: 6, completion type: 0, file size:5154
+[9063:259:0101/221739.451154:WARNING:controller_impl.cc(1191)] Background download complete, client: 6, completion type: 0, file size:883094
+[9063:259:0101/221739.738063:WARNING:controller_impl.cc(1191)] Background download complete, client: 6, completion type: 0, file size:45147
+[9063:259:0101/221739.766902:INFO:CONSOLE(266)] "<webview>: The load has aborted with error -3: ERR_ABORTED.", source: extensions::webViewEvents (266)
+[9063:259:0101/221740.262633:WARNING:controller_impl.cc(1191)] Background download complete, client: 6, completion type: 0, file size:2200227
+[9063:259:0101/221740.359836:WARNING:controller_impl.cc(1191)] Background download complete, client: 6, completion type: 0, file size:4680
+[9063:259:0101/221740.516599:WARNING:controller_impl.cc(1191)] Background download complete, client: 6, completion type: 0, file size:3844
+[9063:259:0101/221740.634108:WARNING:controller_impl.cc(1191)] Background download complete, client: 6, completion type: 0, file size:7794
+[9063:259:0101/221740.679919:WARNING:controller_impl.cc(1191)] Background download complete, client: 6, completion type: 0, file size:2746896
+[9063:259:0101/221755.482986:INFO:CONSOLE(266)] "<webview>: The load has aborted with error -102: ERR_CONNECTION_REFUSED.", source: extensions::webViewEvents (266)
