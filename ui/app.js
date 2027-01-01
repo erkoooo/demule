@@ -7,7 +7,7 @@ $('titlebar').onmousedown=e=>{if(e.target.tagName==='BUTTON')return;if(e.detail=
 // ---- Leiste und Seiten
 const labels=['Disconnect','Kad','Servers','Transfers','Search','Shared Files','Messages','IRC','Statistics','Options','Tools','Help']
 const tips=['Alle Downloads anhalten oder weiterlaufen lassen','Motor und Verbindung','Konten für Deepbrid, LinkSnappy und alle Hoster','Alle Downloads','Kleiner Browser mit Werbeblocker','Geladene Dateien und entpackte Ordner','Alles, was der Esel zu melden hat','Linksammler: neue Links prüfen und starten','Live-Statistik','Alle Einstellungen','Updates und Werkzeuge','Hilfe']
-const settings={clipboard:false,autostart:false,home:'https://duckduckgo.com/',cols:{},dirs:[],blocker:true,split:0,sort:{},youtube:false,ytStamp:0,ytQuality:'best',ytParallel:3,ytFolder:'',dirMusic:'',dirVideo:'',dirArchive:'',ytMode:'video',ytList:'ask',ytAudio:'mp3',ytTags:true,ytNumber:true,ytSubs:false,ytLang:'de,en',ytCover:true,lastUpdate:0,bremse:null,bremsTempo:500,weg:[],toene:true,entpackOrte:[],ytGebremst:0,nacht:false,nachtVon:1,nachtBis:7,schauDlc:true,archivTage:3}
+const settings={clipboard:false,autostart:false,home:'https://duckduckgo.com/',cols:{},dirs:[],blocker:true,split:0,sort:{},youtube:false,ytStamp:0,ytQuality:'best',ytParallel:3,ytFolder:'',dirMusic:'',dirVideo:'',dirArchive:'',ytMode:'video',ytList:'ask',ytAudio:'mp3',ytTags:true,ytNumber:true,ytSubs:false,ytLang:'de,en',ytCover:true,lastUpdate:0,bremse:null,bremsTempo:500,weg:[],toene:true,entpackOrte:[],entpackImmer:{},ytGebremst:0,nacht:false,nachtVon:1,nachtBis:7,schauDlc:true,archivTage:3}
 const stats={since:0,starts:0,total:0,files:0,packs:0,bad:0,unpacked:0,popups:0,peak:0,seconds:0,hours:{},days:{},hosts:{}}
 const videos=[],QUALITY=[['best','Beste Qualität'],['2160','4K (2160p)'],['1440','1440p'],['1080','1080p'],['720','720p'],['480','480p'],['audio','Musik (nur Ton)']]
 let page=3,historyData=[],motor={state:'start',text:'Der Motor startet …',version:''},ready=false,dlState='IDLE',speed=0,folder=''
@@ -1608,7 +1608,7 @@ async function auspackInfo(ids){
  return l.map((a,i)=>({...a,settings:s.find(x=>x?.archiveId===a.archiveId)||s[i]||{}}))
 }
 async function auspackLesen(ids){
- for(const id of ids)try{const a=(await auspackInfo([id])).map(x=>x.settings||{})[0];if(a)auspackZiel.set(id,a.autoExtract===false?'-':a.extractPath||'')}catch{}
+ for(const id of ids)try{const a=(await auspackInfo([id])).map(x=>x.settings||{})[0];if(a)auspackZiel.set(id,a.autoExtract===false?'-':!a.extractPath||settings.entpackImmer[id]===a.extractPath?'':a.extractPath)}catch{}
 }
 async function auspackOrt(id){await auspackLesen([id]);const z=auspackZiel.get(id);return z==='-'?'':z||''}
 function auspackKnopf(){
@@ -1623,13 +1623,18 @@ function auspackMenu(){
   ...(orte.length?[null,...orte.map(d=>({label:kurzPfad(d),on:ist(d),fn:()=>auspackSetzen(ids,d)}))]:[]),null,
   {label:'Ordner auswählen …',bold:true,fn:()=>send('choose',{tag:'entpack|'+ids.join(',')})},{label:'Nicht entpacken',on:ist('-'),fn:()=>auspackSetzen(ids,'-')}]
 }
+// Der Motor kann eine Wahl nicht löschen. „Wie immer“ heißt darum: der Ordner, den er von selbst genommen hätte
+async function auspackImmer(p,a){
+ let d=await whereTo()||p.saveTo;try{if(await jd('/config/get',UNPACK,UNPACKCFG,'SubpathEnabled')){const s=String(await jd('/config/get',UNPACK,UNPACKCFG,'SubPath')||'').replace(/%ARCHIVENAME%|<jd:archivename>/gi,safe(a.archiveName||p.name)).replace(/%PACKAGENAME%|<jd:packagename>/gi,safe(p.name));if(s&&!/[%<]/.test(s))d+='/'+s}}catch{}
+ const k=Object.keys(settings.entpackImmer);if(k.length>300)delete settings.entpackImmer[k[0]];settings.entpackImmer[p.uuid]=d;saveSettings();return d
+}
 async function auspackSetzen(ids,ziel,still){
  const packs=downloads.packages.filter(p=>ids.includes(p.uuid)),vorher=packs.map(p=>[p.uuid,auspackZiel.get(p.uuid)||'']);if(!packs.length)return
  if(ziel&&ziel!=='-'&&ziel!=='.'){settings.entpackOrte=[ziel,...settings.entpackOrte.filter(d=>d!==ziel)].slice(0,6);saveSettings()}
  const fertige=[]
  for(const p of packs){
   const z=ziel==='.'?p.saveTo:ziel,liste=await act('Entpacken nach',auspackInfo([p.uuid]))||[];if(!liste.length){log('„'+p.name+'“ ist kein Archiv, das der Esel kennt.');continue}
-  for(const a of liste)await act('Entpacken nach',jd('/extraction/setArchiveSettings',a.archiveId,{...a.settings,archiveId:a.archiveId,autoExtract:z==='-'?false:z?true:null,extractPath:z==='-'?'':z}))
+  for(const a of liste)await act('Entpacken nach',jd('/extraction/setArchiveSettings',a.archiveId,{...a.settings,archiveId:a.archiveId,autoExtract:z==='-'?false:z?true:null,extractPath:z==='-'?a.settings?.extractPath||'':z||(a.settings?.extractPath?await auspackImmer(p,a):'')}))
   auspackZiel.set(p.uuid,z);const k=(p.kids||[]).filter(x=>ARCHIVE.test(x.name));if(!still&&z!=='-'&&k.length&&k.every(x=>x.finished))fertige.push(p)
  }
  auspackKnopf();if(still)return
