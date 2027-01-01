@@ -91,6 +91,7 @@ function stylePicker(parent){
 
 // ---- Meldungen
 function log(msg,item){
+ if(!msg)return
  const row=$('events').insertRow(0);for(let i=0;i<5;i++)row.insertCell()
  const c=row.cells;c[0].textContent=new Date().toLocaleTimeString('de-CH')
  if(item){
@@ -466,12 +467,13 @@ async function captcha(c){
  if(a===undefined)return
  if(a)act('Captcha',jd('/captcha/solve',c.id,JSON.stringify(click?a.point:a.input)));else jd('/captcha/skip',c.id,'SINGLE').catch(()=>0)
 }
+function plain(t){return new DOMParser().parseFromString(String(t).replace(/<br\s*\/?>/gi,'\n'),'text/html').body.textContent.trim()}
 async function question(id){
  let d;try{d=await jd('/dialogs/get',id,false,true)}catch{return}
  const p=d.properties||{},still=async()=>{try{return (await jd('/dialogs/list')).includes(id)}catch{return false}}
  const typed=/Password|Input/i.test(d.type),secret=/Password/i.test(d.type)&&!/Extract/i.test(d.type)
  log((p.title||'Frage vom Motor')+(p.archivename?' ('+p.archivename+')':''));send('front')
- const a=await ask({title:p.title||'Frage',text:(p.archivename?p.archivename+'\n':'')+(p.message||p.text||''),input:typed?p.defaultmessage||'':null,secret,ok:p.okbuttontext||'OK',cancel:p.cancelbuttontext||'Abbrechen',alive:still})
+ const a=await ask({title:p.title||'Frage',text:(p.archivename?p.archivename+'\n':'')+plain(p.message||p.text||''),input:typed?p.defaultmessage||'':null,secret,ok:p.okbuttontext||'OK',cancel:p.cancelbuttontext||'Abbrechen',alive:still})
  if(a===undefined)return
  const answer={closereason:a?'OK':'CANCEL'};if(a&&typed)answer.text=a.input
  act('Antwort',jd('/dialogs/answer',id,answer))
@@ -479,14 +481,14 @@ async function question(id){
 
 // ---- Konten
 const ACCQ={userName:true,validUntil:true,trafficLeft:true,trafficMax:true,enabled:true,valid:true,error:true,maxResults:-1,startAt:0}
-async function accounts(){return await jd('/accountsV2/listAccounts',ACCQ)||[]}
+async function accounts(){return (await jd('/accountsV2/listAccounts',ACCQ)||[]).map(a=>{if(/apikey parameter|Bearer header/i.test(a.errorString||''))a.errorString='Der API-Key wurde nicht angenommen.';return a})}
 let hosts=[]
 async function accountsPage(p){
  const form=el('fieldset');form.append(el('legend','Konto hinzufügen'))
  const line=el('p'),host=el('input'),user=el('input'),pass=el('input'),add=el('button','Hinzufügen'),list=el('datalist'),note=el('p')
  list.id='hosts';host.setAttribute('list','hosts');host.value='deepbrid.com';user.placeholder='Benutzername oder E-Mail';pass.placeholder='Passwort';pass.type='password'
  for(const f of [host,user,pass])f.style.width='170px'
- const hint=()=>{const k=/deepbrid/i.test(host.value);user.hidden=k;pass.placeholder=k?'API-Key':'Passwort';note.textContent=k?'Deepbrid braucht nur den API-Key. Den findest du in deinem Deepbrid-Konto.':'Die Daten gehen nur an den Motor auf diesem Mac und von dort an den Anbieter.'}
+ const hint=()=>{const k=/deepbrid/i.test(host.value);user.hidden=k;pass.placeholder=k?'API-Key':'Passwort';note.textContent=k?'Deepbrid braucht nur den API-Key, kein Passwort. Er steht auf deepbrid.com/devices.':'Die Daten gehen nur an den Motor auf diesem Mac und von dort an den Anbieter.'}
  host.oninput=hint;hint()
  add.onclick=async()=>{
   const h=host.value.trim().toLowerCase(),k=pass.value.trim(),u=/deepbrid/.test(h)?k.slice(0,4)+'…':user.value.trim();if(!h||!k||!u)return log('Bitte alle Felder ausfüllen.')
