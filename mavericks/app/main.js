@@ -389,7 +389,7 @@ function show(){
 // Der Eselkopf oben in der Menüleiste
 let kopf=null
 function eselkopf(){
- const f=path.join(RES,'kopfTemplate.png');if(!fs.existsSync(f))return
+ const f=path.join(RES,'kopf.png');if(!fs.existsSync(f))return
  try{kopf=new Tray(f)}catch(e){return}
  kopf.setToolTip('deMule');kopf.on('click',()=>actions.front())
  kopf.on('right-click',()=>kopf.popUpContextMenu(Menu.buildFromTemplate([{label:'deMule öffnen',click:()=>actions.front()},{label:'Mini-Esel',click:()=>{actions.front();js('mini',true)}},{label:'Ausblenden',click:()=>view.on?order('ui',{fn:'verstecken'}):win.hide()},{type:'separator'},{label:'Beenden',click:quit}])))

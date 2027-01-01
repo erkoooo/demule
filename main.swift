@@ -195,7 +195,7 @@ final class Controller:NSObject,WKScriptMessageHandler,NSApplicationDelegate,WKN
  // Der Eselkopf oben in der Menüleiste
  func eselkopf(){
  let k=NSStatusBar.system.statusItem(withLength:NSStatusItem.squareLength);kopf=k
- let bild=NSImage(named:"kopfTemplate");bild?.isTemplate=true;k.button?.image=bild;k.button?.toolTip="deMule"
+ let bild=NSImage(named:"kopf");bild?.isTemplate=false;k.button?.image=bild;k.button?.toolTip="deMule"
  k.button?.target=self;k.button?.action=#selector(kopfKlick);k.button?.sendAction(on:[.leftMouseUp,.rightMouseUp])
  uhr=Timer.scheduledTimer(withTimeInterval:1,repeats:true){ [weak self] _ in MainActor.assumeIsolated{guard let self,!self.closing,!self.win.occlusionState.contains(.visible) else{return};self.view.evaluateJavaScript("typeof tick==='function'&&tick();0")}}
  }

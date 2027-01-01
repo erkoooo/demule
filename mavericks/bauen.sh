@@ -16,7 +16,7 @@ rm -rf "$R/default_app.asar" "$R/electron.icns"; find "$R" -maxdepth 1 -name '*.
 P="$A/Contents/Info.plist"; b(){ /usr/libexec/PlistBuddy -c "$1" "$P" 2>/dev/null || true; }
 V=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Info.plist)
 b "Set :CFBundleExecutable deMule"; b "Set :CFBundleName deMule"; b "Set :CFBundleDisplayName deMule"; b "Set :CFBundleIdentifier local.demule.mavericks"; b "Set :CFBundleIconFile demule.icns"; b "Set :CFBundleShortVersionString $V"; b "Set :CFBundleVersion $V"; b "Set :LSMinimumSystemVersion 10.9.0"; b "Delete :ElectronAsarIntegrity"
-cp demule.icns logo.png kopfTemplate*.png "$R/"; mkdir -p "$R/app"; cp mavericks/app/package.json mavericks/app/preload.js "$R/app/"
+cp demule.icns logo.png kopf.png kopf@2x.png kopf@3x.png "$R/"; mkdir -p "$R/app"; cp mavericks/app/package.json mavericks/app/preload.js "$R/app/"
 alt/node_modules/.bin/esbuild mavericks/app/main.js --target=node10.2 --platform=node --outfile="$R/app/main.js" --log-level=warning
 node mavericks/oberflaeche.js index.html "$R/app/index.html"
 cp -R mavericks/erweiterung "$R/"
