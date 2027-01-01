@@ -871,9 +871,11 @@ async function ytInfo([id,json,err]){
   const album=/^OLAK5uy_/.test(d.id||''),found=(d.entries||[]).filter(e=>e&&e.id&&!/^\[(Private|Deleted)/.test(e.title||''))
   // Kanäle liefern statt Videos manchmal weitere Listen, zum Beispiel ihre Alben
   const flat=l=>l.flatMap(e=>e.entries?flat(e.entries):[e]),list=flat(found).filter(e=>String(e.id).length===11),more=flat(found).filter(e=>String(e.id).length!==11&&/^https?:/.test(e.url||''))
+  // Gesperrte Titel fehlen, die anderen behalten trotzdem ihre richtige Nummer
+  const all=flat((d.entries||[]).filter(Boolean)).filter(e=>!e.id||String(e.id).length===11),platz=new Map(all.map((e,n)=>[e,n+1]))
   const who=[...new Set(list.map(e=>channelName(e.channel||e.uploader)).filter(Boolean))],name=album?(who.length===1?who[0]+' - ':'')+(d.title||'Album').replace(/^(album|single|ep)\s+[-–]\s+/i,''):d.title||'Playlist'
   const sets=how==='both'?['','audio']:[how==='music'?'audio':'']
-  videos.splice(at,1,...sets.flatMap(quality=>list.map((e,n)=>({uuid:'y'+(++videoId),quality:quality||(how!=='both'&&nurTon(e)?'audio':''),nr:n+1,stage:v.run?'dl':'grab',state:'wait',url:'https://www.youtube.com/watch?v='+e.id,title:e.title||e.id,...(album&&{album:(d.title||'').replace(/^(album|single|ep)\s+[-–]\s+/i,'')}),group:name+(sets.length>1&&quality?' (Musik)':''),duration:e.duration||0,addedDate:Date.now(),loaded:0,total:0,tries:0}))))
+  videos.splice(at,1,...sets.flatMap(quality=>list.map(e=>({uuid:'y'+(++videoId),quality:quality||(how!=='both'&&nurTon(e)?'audio':''),nr:platz.get(e),stage:v.run?'dl':'grab',state:'wait',url:'https://www.youtube.com/watch?v='+e.id,title:e.title||e.id,...(album&&{album:(d.title||'').replace(/^(album|single|ep)\s+[-–]\s+/i,''),von:all.length,von_wem:who.length===1?who[0]:''}),group:name+(sets.length>1&&quality?' (Musik)':''),duration:e.duration||0,addedDate:Date.now(),loaded:0,total:0,tries:0}))))
   if(list.length||!more.length)log((album?'Album „'+name+'“ mit '+many(list.length,'Lied','Liedern'):'Playlist „'+name+'“ mit '+many(list.length,'Video','Videos'))+' gefunden.',null,'ok')
   if(more.length)videoAdd(more.map(e=>e.url),v.run)
  }else{
@@ -897,6 +899,8 @@ function alsMusik(list){
 function videoMeasure(v){v.total=v.sizes?.[v.quality||settings.ytQuality]||0}
 const safe=n=>n.replace(/[\/:\\]/g,'-').replace(/^\.+/,'').trim().slice(0,120)||'YouTube'
 const videoHome=v=>(v.quality||settings.ytQuality)==='audio'?settings.dirMusic||settings.ytFolder||(folder?folder+'/YouTube':''):settings.ytFolder||settings.dirVideo||(folder?folder+'/YouTube':'')
+// Alben wie auf der CD: 01, 02 … Playlists dreistellig
+function nummer(v){return v.group&&v.nr&&settings.ytNumber?String(v.nr).padStart(v.album?Math.max(2,String(v.von||0).length):3,'0')+' - ':''}
 function videoDir(v){return (v.dir||videoHome(v))+(v.group?'/'+safe(v.group):'')}
 function videoPump(){
  if(!folder&&!settings.ytFolder)return
@@ -908,7 +912,7 @@ function videoPump(){
   const q=v.quality||settings.ytQuality,args=q==='audio'?['-f','ba/b','-x','--audio-format',settings.ytAudio]:['-f',q==='best'?'bv*+ba/b':'bv*[height<='+q+']+ba/b[height<='+q+']/b','--merge-output-format','mp4/mkv'];if(v.force)args.push('--force-overwrites')
   if(settings.ytCover&&!(q==='audio'&&settings.ytTags))args.push('--embed-metadata',...(q==='audio'&&settings.ytAudio==='opus'?[]:['--embed-thumbnail','--convert-thumbnails','jpg']))
   if(settings.ytSubs&&q!=='audio')args.push('--write-subs','--embed-subs','--sub-langs',settings.ytLang.replace(/[^\w,.*-]/g,''))
-  v.force=false;v.dir=v.dir||videoHome(v);send('youtube',{cmd:'load',id:v.uuid,url:v.url,dir:videoDir(v),nr:v.group&&v.nr&&settings.ytNumber?String(v.nr).padStart(3,'0')+' - ':'',args:args.join('\n')})
+  v.force=false;v.dir=v.dir||videoHome(v);send('youtube',{cmd:'load',id:v.uuid,url:v.url,dir:videoDir(v),nr:nummer(v),args:args.join('\n')})
  }
  videoSave()
 }
@@ -1036,7 +1040,10 @@ function tagQueue(v){
  })
 }
 function tagText(t){return t.artist+' – '+t.title+(t.album?' ('+t.album+(t.year?', '+t.year:'')+')':'')+(t.genre?', '+t.genre:'')}
-function tagWrite(v,t,keep){if(v.album&&v.nr&&!t.track)t.track=v.nr;v.tag=t;v.status='Tags werden geschrieben …';merge();send('tag',{id:v.uuid,path:v.path,cover:t.cover||'',name:keep?'':(v.nr&&v.group&&settings.ytNumber?String(v.nr).padStart(3,'0')+' - ':'')+safe([t.artist,t.title].filter(Boolean).join(' - ')),title:t.title||'',artist:t.artist||'',album:t.album||'',album_artist:t.albumArtist||t.artist||'',date:t.year||'',genre:t.genre||'',track:t.track?t.track+(t.tracks?'/'+t.tracks:''):''})}
+function tagWrite(v,t,keep){
+ // Im Album gilt die Reihenfolge von YouTube, nicht die einer anderen Ausgabe aus der Datenbank
+ if(v.album&&v.nr)t={...t,album:v.album,track:v.nr,tracks:v.von,albumArtist:v.von_wem||t.albumArtist}
+ v.tag=t;v.status='Tags werden geschrieben …';merge();send('tag',{id:v.uuid,path:v.path,cover:t.cover||'',name:keep?'':nummer(v)+safe([t.artist,t.title].filter(Boolean).join(' - ')),title:t.title||'',artist:t.artist||'',album:t.album||'',album_artist:t.albumArtist||t.artist||'',date:t.year||'',genre:t.genre||'',track:t.track?t.track+(t.tracks?'/'+t.tracks:''):''})}
 function tagDone([id,path,bytes,err]){
  if(id==='editor')return editorSaved(path,err)
  if(id==='batch')return batchDone(path,err)
@@ -1422,6 +1429,6 @@ function scriptFile([name,text]){
  try{const d=JSON.parse(text);for(const x of Array.isArray(d)?d:d.scripts||[d])if(x&&typeof x.script==='string')add.push({...STARTER,...x,id:Date.now()+add.length})}catch{add=[{...STARTER,name:name.replace(/\.\w+$/,''),script:text,id:Date.now()}]}
  if(!add.length)return log(name+' enthält kein Skript.');scripts.push(...add);scriptAt=scripts.length-1;scriptSave(many(add.length,'Skript','Skripte')+' aus '+name+' geladen.')
 }
-log('deMule v0.7.5. Der Esel ist zurück!')
+log('deMule v0.7.6. Der Esel ist zurück!')
 send('load')
 
