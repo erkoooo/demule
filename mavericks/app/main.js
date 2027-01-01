@@ -209,7 +209,7 @@ const youtube={
   try{const r=this.ready();await r}catch(e){return over(-1,'Das YouTube-Werkzeug fehlt noch: '+e.message)}
   if(!this.runs.has(id))return
   if(fs.existsSync(COOKIES)){tmp=path.join(os.tmpdir(),'demule-'+crypto.randomBytes(12).toString('hex'));fs.writeFileSync(tmp,fs.readFileSync(COOKIES),{mode:0o600})}
-  const p=spawn(PYTHON,['-I',YTDLP,'--ignore-config','--no-cache-dir','--js-runtimes','quickjs:'+path.join(RES,'werkzeuge/qjs'),'--ffmpeg-location',path.join(RES,'werkzeuge'),...(tmp?['--cookies',tmp]:[]),...args],{env,stdio:['ignore','pipe','pipe']})
+  const p=spawn(PYTHON,['-I',YTDLP,'--ignore-config','--cache-dir',path.join(TOOLS,'merker'),'--socket-timeout','15','--js-runtimes','quickjs:'+path.join(RES,'werkzeuge/qjs'),'--ffmpeg-location',path.join(RES,'werkzeuge'),...(tmp?['--cookies',tmp]:[]),...args],{env,stdio:['ignore','pipe','pipe']})
   this.runs.set(id,p);let rest='',err='';p.stdout.setEncoding('utf8');p.stderr.setEncoding('utf8')
   p.stdout.on('data',d=>{rest+=d;const l=rest.split('\n');rest=l.pop();if(this.runs.get(id)===p)l.forEach(line)})
   p.stderr.on('data',d=>{err=(err+d).slice(-20000)})
@@ -303,7 +303,7 @@ const actions={
  motor(){motor.restart()},quiet(d){motor.quiet=d.on==='1'},
  store(d){const f=storeFile(d.name);if(f)put(f,d.text||'')},
  web(d){if(view.on){if(d.cmd==='blocker')pref('blocker',d.on!=='0');return}browser.command(d)},behaelter(d){js('container',[String(d.name),String(d.data)])},youtube(d){youtube.command(d)},
- async fetch(d){let t='';try{const u=new URL(d.url);if(['api.deezer.com','itunes.apple.com','musicbrainz.org'].includes(u.hostname))t=(await request(d.url,{timeout:18000})).toString()}catch(e){}js('fetched',[d.id,t])},
+ async fetch(d){let t='';try{const u=new URL(d.url);if(['api.deezer.com','itunes.apple.com','musicbrainz.org','www.youtube.com'].includes(u.hostname))t=(await request(d.url,{timeout:18000})).toString()}catch(e){}js('fetched',[d.id,t])},
  tag:tagWrite,tagread:tagRead,
  async cover(){const [f]=await open({properties:['openFile'],filters:[{name:'Bilder',extensions:['jpg','jpeg','png','webp','gif','bmp','tif','tiff']}]});if(f)js('coverPicked',[f,await picture(f)])},
  unpacked(d){

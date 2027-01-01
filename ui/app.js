@@ -799,9 +799,15 @@ function videoAdd(urls,run){
  for(const url of [...new Set(urls.map(videoClean))]){
   if(videos.some(v=>v.url===url&&v.state!=='done'&&!v.offline)){log('Dieses Video ist schon in der Liste.');continue}
   const v={uuid:'y'+(++videoId),stage:'grab',state:'wait',url,title:'YouTube-Video wird geprüft …',looking:true,addedDate:Date.now(),loaded:0,total:0,run,tries:0,quality:settings.ytMode==='music'?'audio':''}
-  videos.push(v);log('YouTube-Link wird geprüft …');send('youtube',{cmd:'probe',id:v.uuid,url})
+  videos.push(v);log('YouTube-Link wird geprüft …');send('youtube',{cmd:'probe',id:v.uuid,url});videoPeek(v)
  }
  merge()
+}
+// Den Titel sofort zeigen, die genaue Prüfung läuft im Hintergrund weiter
+async function videoPeek(v){
+ setTimeout(()=>{if(v.looking)log('YouTube lässt sich Zeit'+(settings.youtube?'':' (du bist in deMule nicht bei YouTube angemeldet)')+'. Der Esel wartet weiter.')},25000)
+ if(!/[?&]v=|youtu\.be\/|\/shorts\//.test(v.url))return
+ const d=await fetchJson('https://www.youtube.com/oembed?format=json&url='+encodeURIComponent(v.url));if(d?.title&&v.looking){v.title=d.title;merge()}
 }
 function videoFault(t){
  if(/confirm your age|age.restricted|inappropriate/i.test(t))return 'Video mit Altersgrenze. Unter Servers bei YouTube anmelden, dann geht es.'
@@ -1361,6 +1367,6 @@ function scriptFile([name,text]){
  try{const d=JSON.parse(text);for(const x of Array.isArray(d)?d:d.scripts||[d])if(x&&typeof x.script==='string')add.push({...STARTER,...x,id:Date.now()+add.length})}catch{add=[{...STARTER,name:name.replace(/\.\w+$/,''),script:text,id:Date.now()}]}
  if(!add.length)return log(name+' enthält kein Skript.');scripts.push(...add);scriptAt=scripts.length-1;scriptSave(many(add.length,'Skript','Skripte')+' aus '+name+' geladen.')
 }
-log('deMule v0.6.7. Der Esel ist zurück!')
+log('deMule v0.6.8. Der Esel ist zurück!')
 send('load')
 
